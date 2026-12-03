@@ -23,13 +23,14 @@ public static class OutputFileName
     {
         string name = content.Type switch
         {
+            ContentType.Link => LinkName(content.Link),
             ContentType.Wifi => "wifi-" + content.Wifi.Name,
             ContentType.Contact => "contact-" + content.Contact.DisplayName,
             ContentType.Email => "email-" + content.Email.Address,
             ContentType.Phone => "phone-" + PhoneNumber.Normalize(content.Phone.Number),
             ContentType.Sms => "sms-" + PhoneNumber.Normalize(content.Sms.Number),
             ContentType.Location => $"location-{content.Location.Latitude}-{content.Location.Longitude}",
-            ContentType.Text => TextName(content.Text),
+            ContentType.Text => "text-" + content.Text,
             _ => throw new UnreachableException(),
         };
 
@@ -39,12 +40,11 @@ public static class OutputFileName
     /// <summary>
     /// A link is named after its host, because the path is usually long and says little.
     /// </summary>
-    private static string TextName(string text)
+    private static string LinkName(WebLink link)
     {
-        bool isLink = Uri.TryCreate(text.Trim(), UriKind.Absolute, out Uri? link)
-            && (link.Scheme == Uri.UriSchemeHttp || link.Scheme == Uri.UriSchemeHttps);
-
-        return isLink ? "link-" + link!.Host : "text-" + text;
+        return Uri.TryCreate(link.FullAddress, UriKind.Absolute, out Uri? address)
+            ? "link-" + address.Host
+            : "link-" + link.Address;
     }
 
     /// <summary>

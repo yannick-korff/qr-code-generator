@@ -61,7 +61,8 @@ The content of a code is a plain text, and phones recognize its kind by the form
 
 | Kind | Format | Example |
 |---|---|---|
-| Text | the text as UTF-8 | `https://example.com` |
+| Link | the address, with `https://` if it has no scheme | `https://example.com` |
+| Text | the text as UTF-8 | `Hello` |
 | WiFi | format of the ZXing project | `WIFI:T:WPA;S:Home;P:secret;;` |
 | Contact | vCard 3.0 with CRLF | `BEGIN:VCARD` … `END:VCARD` |
 | Email | mailto link | `mailto:info@example.com?subject=Hello` |

@@ -16,6 +16,7 @@ public static class ShareLink
     private static readonly Dictionary<string, ContentType> TypesById = new()
     {
         ["text"] = ContentType.Text,
+        ["link"] = ContentType.Link,
         ["wifi"] = ContentType.Wifi,
         ["contact"] = ContentType.Contact,
         ["email"] = ContentType.Email,
@@ -31,6 +32,7 @@ public static class ShareLink
     {
         ShareValues values = content.Type switch
         {
+            ContentType.Link => new ShareValues { ["address"] = content.Link.Address },
             ContentType.Wifi => WifiValues(content.Wifi),
             ContentType.Contact => ContactValues(content.Contact),
             ContentType.Email => EmailValues(content.Email),
@@ -71,6 +73,9 @@ public static class ShareLink
 
         switch (type)
         {
+            case ContentType.Link:
+                content.Link.Address = values.Get("address", "");
+                break;
             case ContentType.Wifi:
                 LoadWifi(values, content.Wifi);
                 break;

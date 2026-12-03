@@ -16,19 +16,23 @@ public static class StatusMessages
 
     public static string ForEmptyContent(ContentType type) => type switch
     {
+        ContentType.Link => "Enter a web address to see the code.",
         ContentType.Wifi => "Enter the name of the network to see the code.",
         ContentType.Contact => "Enter at least one field of the contact to see the code.",
         ContentType.Email => "Enter the email address to see the code.",
         ContentType.Phone or ContentType.Sms => "Enter the phone number to see the code.",
         ContentType.Location => "Enter latitude and longitude to see the code.",
-        ContentType.Text => "Enter a text or a link to see the code.",
+        ContentType.Text => "Enter a text to see the code.",
         _ => throw new UnreachableException(),
     };
 
-    public static string ForInvalidCoordinates()
+    public static string ForInvalidContent(ContentType type) => type switch
     {
-        return "The latitude must lie between -90 and 90 and the longitude between -180 and 180, for example 52.5163 and 13.3777.";
-    }
+        ContentType.Link => "This is not a valid web address. It looks like example.com or example.com/page.",
+        ContentType.Location =>
+            "The latitude must lie between -90 and 90 and the longitude between -180 and 180, for example 52.5163 and 13.3777.",
+        _ => throw new UnreachableException(),
+    };
 
     public static string ForTooLong(ErrorCorrection errorCorrection)
     {

@@ -27,6 +27,20 @@ public class HomeTests : BunitContext
         return page.FindAll("button").Single(button => button.TextContent.Trim() == text);
     }
 
+    /// <summary>
+    /// A link is chosen when the page opens. The kind text is only chosen if it is not chosen yet,
+    /// because a click on its button would end a running pause in typing.
+    /// </summary>
+    private static void EnterText(IRenderedComponent<Home> page, string text)
+    {
+        if (Button(page, "text").GetAttribute("aria-pressed") != "true")
+        {
+            Button(page, "text").Click();
+        }
+
+        page.Find("textarea").Input(text);
+    }
+
     private static string Status(IRenderedComponent<Home> page)
     {
         return page.Find("[role=status]").TextContent;
@@ -58,7 +72,8 @@ public class HomeTests : BunitContext
     {
         IRenderedComponent<Home> page = RenderPage();
 
-        Assert.Equal("Enter a text or a link to see the code.", page.Find(".empty-code").TextContent);
+        Assert.Equal("true", Button(page, "link").GetAttribute("aria-pressed"));
+        Assert.Equal("Enter a web address to see the code.", page.Find(".empty-code").TextContent);
         Assert.Empty(page.FindAll(".qr-preview"));
         Assert.True(Button(page, "save svg").HasAttribute("disabled"));
         Assert.True(Button(page, "save png").HasAttribute("disabled"));
@@ -70,7 +85,7 @@ public class HomeTests : BunitContext
     {
         IRenderedComponent<Home> page = RenderPage();
 
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         Assert.Single(page.FindAll(".qr-preview svg"));
         Assert.Equal("Version 1, 21 × 21 modules, error correction H (raised from M), 5 bytes", page.Find(".summary").TextContent);
@@ -141,7 +156,7 @@ public class HomeTests : BunitContext
     {
         JSInterop.Setup<bool>(ClipboardWriter.TextScriptFunction, _ => true).SetResult(false);
         IRenderedComponent<Home> page = RenderPage();
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         Button(page, "share").Click();
 
@@ -179,7 +194,7 @@ public class HomeTests : BunitContext
     public void SaveSvgDownloadsTheShownCode()
     {
         IRenderedComponent<Home> page = RenderPage();
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         Button(page, "save svg").Click();
 
@@ -194,7 +209,7 @@ public class HomeTests : BunitContext
     public void SavePngDownloadsAPngFile()
     {
         IRenderedComponent<Home> page = RenderPage();
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         Button(page, "save png").Click();
 
@@ -208,10 +223,10 @@ public class HomeTests : BunitContext
     public void TheCodeIsCalculatedAfterAPauseInTyping()
     {
         IRenderedComponent<Home> page = RenderPageWithPause(TimeSpan.FromMilliseconds(500));
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
         page.WaitForAssertion(() => Assert.EndsWith("5 bytes", page.Find(".summary").TextContent));
 
-        page.Find("textarea").Input("hello world");
+        EnterText(page, "hello world");
 
         page.WaitForAssertion(() =>
         {
@@ -234,7 +249,7 @@ public class HomeTests : BunitContext
         // The page starts with a code from a link, and the pause is so long that it does not end during the test.
         Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/#text?text=hello");
         IRenderedComponent<Home> page = RenderPageWithPause(TimeSpan.FromMinutes(1));
-        page.Find("textarea").Input("hello world");
+        EnterText(page, "hello world");
 
         Button(page, "save svg").Click();
 
@@ -251,7 +266,7 @@ public class HomeTests : BunitContext
         IRenderedComponent<Home> page = RenderPage();
         Field(page, "Error correction").Change(ErrorCorrection.H.ToString());
 
-        page.Find("textarea").Input(new string('x', 2000));
+        EnterText(page, new string('x', 2000));
 
         Assert.Empty(page.FindAll(".qr-preview"));
         Assert.StartsWith("The content is too long for a QR code with error correction H.", page.Find(".code-card .message").TextContent);
@@ -269,6 +284,7 @@ public class HomeTests : BunitContext
     }
 
     [Theory]
+    [InlineData("link", "Web address", "example.com", "https://example.com")]
     [InlineData("email", "Email address", "info@example.com", "mailto:info@example.com")]
     [InlineData("phone", "Phone number", "+49 30 123456", "tel:+4930123456")]
     [InlineData("sms", "Phone number", "0170 1234567", "SMSTO:01701234567:")]
@@ -282,6 +298,29 @@ public class HomeTests : BunitContext
 
         Assert.Single(page.FindAll(".qr-preview svg"));
         Assert.EndsWith($"{payload.Length} bytes", page.Find(".summary").TextContent);
+    }
+
+    [Fact]
+    public void TheLinkShowsTheAddressThatPhonesOpen()
+    {
+        IRenderedComponent<Home> page = RenderPage();
+        Button(page, "link").Click();
+
+        Field(page, "Web address").Input("example.com/page");
+
+        Assert.Contains(page.FindAll(".hint"), hint => hint.TextContent == "Phones that scan the code open https://example.com/page");
+    }
+
+    [Fact]
+    public void AnInvalidLinkIsReported()
+    {
+        IRenderedComponent<Home> page = RenderPage();
+        Button(page, "link").Click();
+
+        Field(page, "Web address").Input("example .com");
+
+        Assert.Empty(page.FindAll(".qr-preview"));
+        Assert.StartsWith("This is not a valid web address.", page.Find(".code-card .message").TextContent);
     }
 
     [Fact]
@@ -324,7 +363,7 @@ public class HomeTests : BunitContext
     public void TheErrorCorrectionIsOnlyRaisedIfWanted()
     {
         IRenderedComponent<Home> page = RenderPage();
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         Field(page, "Raise the error correction").Change(false);
 
@@ -335,7 +374,7 @@ public class HomeTests : BunitContext
     public void ALowPrintResolutionIsWarnedAbout()
     {
         IRenderedComponent<Home> page = RenderPage();
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         Field(page, "PNG width").Change("256");
         Field(page, "Print width").Change("200");
@@ -348,7 +387,7 @@ public class HomeTests : BunitContext
     public void ATransparentBackgroundIsLeftOutOfTheSvg()
     {
         IRenderedComponent<Home> page = RenderPage();
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         Field(page, "Transparent background").Change(true);
 
@@ -361,7 +400,7 @@ public class HomeTests : BunitContext
     {
         JSInterop.Setup<bool>(ClipboardWriter.ImageScriptFunction, _ => true).SetResult(true);
         IRenderedComponent<Home> page = RenderPage();
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         Button(page, "copy png").Click();
 
@@ -375,7 +414,7 @@ public class HomeTests : BunitContext
     {
         JSInterop.Setup<bool>(ClipboardWriter.ImageScriptFunction, _ => true).SetResult(false);
         IRenderedComponent<Home> page = RenderPage();
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         Button(page, "copy png").Click();
 
@@ -481,7 +520,7 @@ public class HomeTests : BunitContext
         // The page starts with a code from a link, and the pause is so long that it does not end during the test.
         Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/#text?text=hello");
         IRenderedComponent<Home> page = RenderPageWithPause(TimeSpan.FromMinutes(1));
-        page.Find("textarea").Input("hello world");
+        EnterText(page, "hello world");
 
         Button(page, "print").Click();
 
@@ -493,7 +532,7 @@ public class HomeTests : BunitContext
     public void ThePrintWidthIsHandedToThePrintRules()
     {
         IRenderedComponent<Home> page = RenderPage();
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         Field(page, "Print width").Change("55");
 
@@ -504,7 +543,7 @@ public class HomeTests : BunitContext
     public void EveryButtonAndFieldHasANameForScreenReaders()
     {
         IRenderedComponent<Home> page = RenderPage();
-        page.Find("textarea").Input("hello");
+        EnterText(page, "hello");
 
         foreach (IElement button in page.FindAll("button"))
         {

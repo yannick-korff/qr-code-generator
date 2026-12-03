@@ -27,6 +27,9 @@
 
         @switch (content.Type)
         {
+            case ContentType.Link:
+                <LinkForm Link="content.Link" OnChanged="UpdateCodeAfterPauseAsync" />
+                break;
             case ContentType.Wifi:
                 <WifiForm Network="content.Wifi" OnChanged="UpdateCodeAfterPauseAsync" />
                 break;
@@ -198,6 +201,7 @@
 
     private static string TypeName(ContentType type) => type switch
     {
+        ContentType.Link => "link",
         ContentType.Wifi => "wifi",
         ContentType.Contact => "contact",
         ContentType.Email => "email",
@@ -270,7 +274,7 @@
         if (content.IsEmpty || !content.IsValid)
         {
             symbol = null;
-            problemMessage = content.IsEmpty ? "" : StatusMessages.ForInvalidCoordinates();
+            problemMessage = content.IsEmpty ? "" : StatusMessages.ForInvalidContent(content.Type);
             encodedPayload = null;
             return;
         }

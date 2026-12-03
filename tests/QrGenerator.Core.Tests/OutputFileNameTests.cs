@@ -4,7 +4,7 @@ public class OutputFileNameTests
 {
     private static string NameFor(Action<QrContent> fill)
     {
-        var content = new QrContent();
+        var content = new QrContent { Type = ContentType.Text };
         fill(content);
         return OutputFileName.For(content);
     }
@@ -13,7 +13,13 @@ public class OutputFileNameTests
     public void EveryKindIsNamedAfterItsMainInput()
     {
         Assert.Equal("text-Hello-world", NameFor(content => content.Text = "Hello world"));
-        Assert.Equal("link-example.com", NameFor(content => content.Text = "https://example.com/a/long/path?x=1"));
+        Assert.Equal("text-httpsexample.com", NameFor(content => content.Text = "https://example.com"));
+
+        Assert.Equal("link-example.com", NameFor(content =>
+        {
+            content.Type = ContentType.Link;
+            content.Link.Address = "example.com/a/long/path?x=1";
+        }));
 
         Assert.Equal("wifi-Home-Net", NameFor(content =>
         {

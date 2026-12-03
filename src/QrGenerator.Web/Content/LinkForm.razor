@@ -1,0 +1,24 @@
+<div class="input-row">
+    <label class="wide">
+        Web address
+        <input type="url" autocomplete="off" spellcheck="false" placeholder="example.com"
+               @bind="Link.Address" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+@if (Link.IsEmpty || !Link.IsValid)
+{
+    <p class="hint">Phones that scan the code open the address in the browser. You can leave out https://.</p>
+}
+else
+{
+    <p class="hint">Phones that scan the code open @Link.FullAddress</p>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public WebLink Link { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+}

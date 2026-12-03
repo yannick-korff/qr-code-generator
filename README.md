@@ -1,6 +1,6 @@
 # QR Code Generator
 
-With the QR Code Generator, you create QR codes for texts, links, WiFi networks, contacts, emails, phone numbers, SMS and places. Everything happens in your browser, nothing you enter leaves your computer.
+With the QR Code Generator, you create QR codes for links, texts, WiFi networks, contacts, emails, phone numbers, SMS and places. Everything happens in your browser, nothing you enter leaves your computer.
 
 **Open it here:** https://yannick-korff.github.io/qr-code-generator/
 
@@ -12,7 +12,8 @@ Table 1 shows what a phone does when it scans your code.
 
 | Kind | You enter | The phone that scans the code |
 |---|---|---|
-| text | any text or a link | shows the text or opens the link |
+| link | a web address like `example.com`, `https://` is added for you | opens the address in the browser |
+| text | any text | shows the text |
 | wifi | network name, password, security | joins the network, without typing the password |
 | contact | name, organization, phone, email, website, address | offers to save the contact |
 | email | address, subject, text | opens a new email in the mail app |
@@ -22,7 +23,7 @@ Table 1 shows what a phone does when it scans your code.
 
 ## How to use it
 
-1. Choose the kind of content with the buttons at the top, for example `wifi`.
+1. Choose the kind of content with the buttons at the top. `link` is chosen when the page opens.
 2. Fill in the fields. The code appears on the right as soon as you pause typing.
 3. Adjust the settings if needed, for example the colors or the print width.
 4. Save the code with `save svg` or `save png`, copy it with `copy png`, share it with `share` or print it with `print`.
@@ -63,7 +64,7 @@ Your inputs never leave your computer. A shared link holds them after the `#`, a
 
 - **The phone does not read the code:** Check for a color warning below the settings. A dark code on a light background works best. If the printed code is small, choose a larger print width, and keep the quiet zone at 4 or more.
 - **"The content is too long":** Choose a lower error correction or shorten the content. For a link, a shorter address helps.
-- **The phone shows a link as text:** A link has to start with `https://`.
+- **The phone shows a web address as text:** Choose the kind `link` instead of `text`. Below the field, you see the address that phones will open.
 - **The printed PNG looks blurred:** Below the code, you get a warning if the PNG has less than 300 dpi. Choose a larger PNG width or use the SVG.
 - **The WiFi code does not connect:** Check the network name and the password, both are case-sensitive. For a hidden network, tick "Hidden network".
 - **`copy png` fails:** Your browser does not support images in the clipboard, for example Firefox before version 127. Use `save png` instead.

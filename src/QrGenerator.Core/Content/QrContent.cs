@@ -8,9 +8,11 @@ namespace QrGenerator.Core;
 /// </summary>
 public sealed class QrContent
 {
-    public ContentType Type { get; set; } = ContentType.Text;
+    public ContentType Type { get; set; } = ContentType.Link;
 
     public string Text { get; set; } = "";
+
+    public WebLink Link { get; } = new();
 
     public WifiNetwork Wifi { get; } = new();
 
@@ -26,6 +28,7 @@ public sealed class QrContent
 
     public bool IsEmpty => Type switch
     {
+        ContentType.Link => Link.IsEmpty,
         ContentType.Wifi => Wifi.IsEmpty,
         ContentType.Contact => Contact.IsEmpty,
         ContentType.Email => Email.IsEmpty,
@@ -37,15 +40,21 @@ public sealed class QrContent
     };
 
     /// <summary>
-    /// False if the inputs cannot be turned into a code. So far, this only happens with invalid coordinates.
+    /// False if the inputs cannot be turned into a code. This only happens with a link or with coordinates.
     /// </summary>
-    public bool IsValid => Type != ContentType.Location || Location.IsValid;
+    public bool IsValid => Type switch
+    {
+        ContentType.Link => Link.IsValid,
+        ContentType.Location => Location.IsValid,
+        _ => true,
+    };
 
     /// <summary>
     /// The text that is stored in the QR code.
     /// </summary>
     public string ToPayload() => Type switch
     {
+        ContentType.Link => Link.ToPayload(),
         ContentType.Wifi => Wifi.ToPayload(),
         ContentType.Contact => Contact.ToPayload(),
         ContentType.Email => Email.ToPayload(),

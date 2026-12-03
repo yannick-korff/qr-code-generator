@@ -1,9 +1,9 @@
 <label class="text-field">
-    Text or link
-    <textarea rows="5" spellcheck="false" placeholder="https://example.com"
+    Text
+    <textarea rows="5"
               @bind="Content.Text" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync"></textarea>
 </label>
-<p class="hint">A link starts with https://, so that phones open it instead of showing it as text.</p>
+<p class="hint">Phones that scan the code show the text as it is. For a web address, choose link.</p>
 
 @code {
     [Parameter, EditorRequired]

@@ -7,7 +7,7 @@ public class ShareLinkTests
     [Fact]
     public void ATextLinkHoldsTheTextAndTheSettings()
     {
-        var content = new QrContent { Text = "Grüße & more" };
+        var content = new QrContent { Type = ContentType.Text, Text = "Grüße & more" };
         var settings = new QrSettings
         {
             ErrorCorrection = ErrorCorrection.H,
@@ -74,7 +74,7 @@ public class ShareLinkTests
         var settings = new QrSettings { RaiseErrorCorrection = false, TransparentBackground = true, PrintWidth = 75 };
 
         var loaded = new QrSettings();
-        ShareLink.TryLoad(Base + "#" + ShareLink.CreateHash(new QrContent { Text = "a" }, settings), new QrContent(), loaded);
+        ShareLink.TryLoad(Base + "#" + ShareLink.CreateHash(new QrContent { Type = ContentType.Text, Text = "a" }, settings), new QrContent(), loaded);
 
         Assert.False(loaded.RaiseErrorCorrection);
         Assert.True(loaded.TransparentBackground);
@@ -95,6 +95,7 @@ public class ShareLinkTests
     }
 
     [Theory]
+    [InlineData(ContentType.Link)]
     [InlineData(ContentType.Email)]
     [InlineData(ContentType.Phone)]
     [InlineData(ContentType.Sms)]
@@ -102,6 +103,7 @@ public class ShareLinkTests
     public void TheNewerKindsOfContentGiveTheSameCode(ContentType type)
     {
         var original = new QrContent { Type = type };
+        original.Link.Address = "example.com/a page?x=1&y=2";
         original.Email.Address = "info@example.com";
         original.Email.Subject = "Q&A";
         original.Email.Body = "Hello\nthere";
@@ -139,7 +141,7 @@ public class ShareLinkTests
     [InlineData(Base + "#video?text=a")]
     public void AnAddressWithoutInputsChangesNothing(string address)
     {
-        var content = new QrContent { Text = "kept" };
+        var content = new QrContent { Type = ContentType.Text, Text = "kept" };
 
         Assert.False(ShareLink.TryLoad(address, content, new QrSettings()));
         Assert.Equal("kept", content.Text);
