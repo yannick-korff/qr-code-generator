@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tab icon: three gray finder patterns and a green module, on the same dark tile as the other tools. -->
+  <rect width="32" height="32" rx="6" fill="#0d0f0e"/>
+  <g fill="none" stroke="#868e88" stroke-width="1.5">
+    <rect x="5.75" y="5.75" width="8.5" height="8.5"/>
+    <rect x="17.75" y="5.75" width="8.5" height="8.5"/>
+    <rect x="5.75" y="17.75" width="8.5" height="8.5"/>
+  </g>
+  <g fill="#868e88">
+    <rect x="8.5" y="8.5" width="3" height="3"/>
+    <rect x="20.5" y="8.5" width="3" height="3"/>
+    <rect x="8.5" y="20.5" width="3" height="3"/>
+  </g>
+  <rect x="19" y="19" width="7" height="7" fill="#4ade80"/>
+</svg>

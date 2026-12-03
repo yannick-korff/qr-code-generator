@@ -1,0 +1,25 @@
+<div class="input-row">
+    <label>
+        Latitude
+        <input type="text" inputmode="decimal" autocomplete="off" placeholder="52.5163"
+               @bind="Location.Latitude" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+    <label>
+        Longitude
+        <input type="text" inputmode="decimal" autocomplete="off" placeholder="13.3777"
+               @bind="Location.Longitude" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<p class="hint">
+    Phones that scan the code open the place in the maps app. The coordinates are given in degrees,
+    as a map app shows them for a marked place. South and west are negative.
+</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public Location Location { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+}

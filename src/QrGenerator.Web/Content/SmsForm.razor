@@ -1,0 +1,22 @@
+<div class="input-row">
+    <label class="wide">
+        Phone number
+        <input type="tel" autocomplete="off" placeholder="+49 170 1234567"
+               @bind="Sms.Number" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<label class="text-field">
+    Text
+    <textarea rows="4" @bind="Sms.Message" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync"></textarea>
+</label>
+
+<p class="hint">Phones that scan the code open a new message in the messaging app. The text can still be changed there.</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public SmsMessage Sms { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+}

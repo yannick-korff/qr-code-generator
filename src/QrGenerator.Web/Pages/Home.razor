@@ -1,0 +1,390 @@
+@page "/"
+@using System.Diagnostics
+@using System.Diagnostics.CodeAnalysis
+@using System.Text
+@implements IDisposable
+@inject NavigationManager Navigation
+@inject FileDownloader Downloader
+@inject ClipboardWriter Clipboard
+@inject SettingsStorage Storage
+@inject PagePrinter Printer
+
+<PageTitle>QR Code Generator</PageTitle>
+
+<div class="input-column">
+    <section class="card" aria-labelledby="content-title">
+        <h2 id="content-title">Content</h2>
+
+        <div class="type-switch" role="group" aria-label="Kind of content">
+            @foreach (ContentType type in Enum.GetValues<ContentType>())
+            {
+                <button type="button" class="button type-button" aria-pressed="@(content.Type == type ? "true" : "false")"
+                        @onclick="() => SelectType(type)">
+                    @TypeName(type)
+                </button>
+            }
+        </div>
+
+        @switch (content.Type)
+        {
+            case ContentType.Wifi:
+                <WifiForm Network="content.Wifi" OnChanged="UpdateCodeAfterPauseAsync" />
+                break;
+            case ContentType.Contact:
+                <ContactForm Contact="content.Contact" OnChanged="UpdateCodeAfterPauseAsync" />
+                break;
+            case ContentType.Email:
+                <EmailForm Email="content.Email" OnChanged="UpdateCodeAfterPauseAsync" />
+                break;
+            case ContentType.Phone:
+                <PhoneForm Phone="content.Phone" OnChanged="UpdateCodeAfterPauseAsync" />
+                break;
+            case ContentType.Sms:
+                <SmsForm Sms="content.Sms" OnChanged="UpdateCodeAfterPauseAsync" />
+                break;
+            case ContentType.Location:
+                <LocationForm Location="content.Location" OnChanged="UpdateCodeAfterPauseAsync" />
+                break;
+            case ContentType.Text:
+                <TextForm Content="content" OnChanged="UpdateCodeAfterPauseAsync" />
+                break;
+            default:
+                throw new UnreachableException();
+        }
+    </section>
+
+    <SettingsForm Settings="settings" OnChanged="UpdateCode" OnColorChanged="UpdateCodeAfterPauseAsync" OnReset="ResetSettings" />
+</div>
+
+<section class="card code-card" aria-labelledby="code-title" aria-busy="@(isWaitingForPause ? "true" : "false")">
+    <h2 id="code-title">QR code</h2>
+
+    @if (symbol is not null)
+    {
+        @*
+            With a transparent background, the preview shows the code on the background color.
+            The print width is used by the print rules in app.css, so a printed page has the code in this size.
+        *@
+        <div class="@(isWaitingForPause ? "qr-preview outdated" : "qr-preview")"
+             style="background: @settings.Background.ToHex(); --print-width: @(settings.PrintWidth)mm"
+             role="img" aria-label="@($"QR code, {symbolSummary}")">
+            @((MarkupString)svg)
+        </div>
+        <p class="summary">@symbolSummary</p>
+    }
+    else if (problemMessage.Length > 0)
+    {
+        <p class="message">@problemMessage</p>
+    }
+    else
+    {
+        <p class="hint empty-code">@StatusMessages.ForEmptyContent(content.Type)</p>
+    }
+
+    <div class="button-row">
+        <button type="button" class="button primary" disabled="@(symbol is null)" @onclick="SaveSvgAsync">save svg</button>
+        <button type="button" class="button" disabled="@(symbol is null)" @onclick="SavePngAsync">save png</button>
+        <button type="button" class="button" disabled="@(symbol is null)" @onclick="CopyPngAsync">copy png</button>
+        <button type="button" class="button" disabled="@(symbol is null)" @onclick="CopyShareLinkAsync">share</button>
+        <button type="button" class="button" disabled="@(symbol is null)" @onclick="PrintAsync">print</button>
+    </div>
+
+    @if (symbol is not null)
+    {
+        <p class="hint png-size">@StatusMessages.ForPngSize(pngWidth, pngDotsPerInch, settings.PrintWidth)</p>
+        @if (pngDotsPerInch < StatusMessages.MinimumPrintDotsPerInch)
+        {
+            <p class="message warning">@StatusMessages.ForLowPrintResolution(pngDotsPerInch, settings.PrintWidth)</p>
+        }
+    }
+
+    @if (content.Type == ContentType.Wifi && content.Wifi.HasPassword)
+    {
+        <p class="message warning">The share link contains the WiFi password.</p>
+    }
+
+    @*
+        The status line is always on the page, also when it is empty. Screen readers only read out
+        changes of a status region that already existed before.
+    *@
+    <p class="@(statusIsError ? "message" : "message info")" role="status">@statusMessage</p>
+</section>
+
+@code {
+    /// <summary>
+    /// A large code takes a few hundred milliseconds in WebAssembly. If it were calculated on every key,
+    /// typing would lag behind. So the code is only calculated after this pause in typing.
+    /// The tests set it to zero, so that they do not have to wait.
+    /// </summary>
+    [Parameter]
+    public TimeSpan TypingPause { get; set; } = TimeSpan.FromMilliseconds(250);
+
+    private readonly QrContent content = new();
+    private QrSettings settings = new();
+
+    private QrSymbol? symbol;
+    private string problemMessage = "";
+    private string? encodedPayload;
+    private ErrorCorrection encodedErrorCorrection;
+    private bool encodedWithRaise;
+    private CancellationTokenSource? typingPause;
+    private bool isWaitingForPause;
+    private string svg = "";
+    private string symbolSummary = "";
+    private int pngWidth;
+    private int pngDotsPerInch;
+    private string statusMessage = "";
+    private bool statusIsError;
+
+    /// <summary>
+    /// The settings as they were last stored, or as a shared link set them. Only a change by the user is stored,
+    /// so a shared link does not replace the remembered settings just by being opened.
+    /// Null while the remembered settings are still being loaded.
+    /// </summary>
+    private string? storedSettings;
+
+    /// <summary>
+    /// The settings of a shared link win over the remembered ones, so the link shows the same code for everybody.
+    /// </summary>
+    protected override async Task OnInitializedAsync()
+    {
+        await Storage.LoadAsync(settings);
+        ShareLink.TryLoad(Navigation.Uri, content, settings);
+        storedSettings = SettingsValues.ToText(settings);
+        CreateCode();
+        Navigation.LocationChanged += LoadChangedLink;
+    }
+
+    /// <summary>
+    /// Every way to change a setting ends with a new rendering of the page, so the settings are stored here.
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Blazor renders the page once before the loading has finished. Storing then would replace
+        // the remembered settings by the defaults.
+        if (storedSettings is null)
+        {
+            return;
+        }
+
+        string currentSettings = SettingsValues.ToText(settings);
+
+        if (currentSettings != storedSettings)
+        {
+            storedSettings = currentSettings;
+            await Storage.SaveAsync(settings);
+        }
+    }
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= LoadChangedLink;
+        typingPause?.Cancel();
+    }
+
+    /// <summary>
+    /// A shared link that is pasted into the address bar of this tab only changes the part after the #.
+    /// The browser does not reload the page then, so the link is read here.
+    /// </summary>
+    private void LoadChangedLink(object? sender, LocationChangedEventArgs e)
+    {
+        if (ShareLink.TryLoad(e.Location, content, settings))
+        {
+            storedSettings = SettingsValues.ToText(settings);
+            UpdateCode();
+            StateHasChanged();
+        }
+    }
+
+    private static string TypeName(ContentType type) => type switch
+    {
+        ContentType.Wifi => "wifi",
+        ContentType.Contact => "contact",
+        ContentType.Email => "email",
+        ContentType.Phone => "phone",
+        ContentType.Sms => "sms",
+        ContentType.Location => "location",
+        ContentType.Text => "text",
+        _ => throw new UnreachableException(),
+    };
+
+    private void ResetSettings()
+    {
+        settings = new QrSettings();
+        UpdateCode();
+    }
+
+    private void SelectType(ContentType type)
+    {
+        content.Type = type;
+        UpdateCode();
+    }
+
+    /// <summary>
+    /// Every further key starts the pause again, so the code is only calculated once after the last key.
+    /// </summary>
+    private async Task UpdateCodeAfterPauseAsync()
+    {
+        typingPause?.Cancel();
+        typingPause = new CancellationTokenSource();
+        isWaitingForPause = true;
+
+        try
+        {
+            await Task.Delay(TypingPause, typingPause.Token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+
+        UpdateCode();
+    }
+
+    private void UpdateCode()
+    {
+        typingPause?.Cancel();
+        isWaitingForPause = false;
+        CreateCode();
+        statusMessage = "";
+        statusIsError = false;
+    }
+
+    /// <summary>
+    /// Saving, copying, sharing and printing always use the current inputs, also if the user clicks during the pause.
+    /// Returns false if there is no code to save.
+    /// </summary>
+    [MemberNotNullWhen(true, nameof(symbol))]
+    private bool HasCurrentCode()
+    {
+        if (isWaitingForPause)
+        {
+            UpdateCode();
+        }
+
+        return symbol is not null;
+    }
+
+    private void CreateCode()
+    {
+        if (content.IsEmpty || !content.IsValid)
+        {
+            symbol = null;
+            problemMessage = content.IsEmpty ? "" : StatusMessages.ForInvalidCoordinates();
+            encodedPayload = null;
+            return;
+        }
+
+        string payload = content.ToPayload();
+
+        // Most of the time goes into QRCoder. A change of the colors, the quiet zone or the sizes only needs a new drawing.
+        bool isEncodingChanged = payload != encodedPayload
+            || settings.ErrorCorrection != encodedErrorCorrection
+            || settings.RaiseErrorCorrection != encodedWithRaise;
+
+        if (isEncodingChanged)
+        {
+            symbol = settings.RaiseErrorCorrection
+                ? QrSymbol.TryEncodeWithHighestErrorCorrection(payload, settings.ErrorCorrection)
+                : QrSymbol.TryEncode(payload, settings.ErrorCorrection);
+
+            problemMessage = symbol is null ? StatusMessages.ForTooLong(settings.ErrorCorrection) : "";
+            encodedPayload = payload;
+            encodedErrorCorrection = settings.ErrorCorrection;
+            encodedWithRaise = settings.RaiseErrorCorrection;
+        }
+
+        if (symbol is null)
+        {
+            return;
+        }
+
+        svg = SvgWriter.Write(symbol, settings);
+        symbolSummary = StatusMessages.ForSymbol(symbol, settings.ErrorCorrection, payload);
+        pngWidth = PngWriter.ImageWidth(symbol, settings);
+        pngDotsPerInch = PngWriter.DotsPerInch(symbol, settings);
+    }
+
+    private async Task SaveSvgAsync()
+    {
+        if (!HasCurrentCode())
+        {
+            return;
+        }
+
+        string fileName = OutputFileName.For(content) + ".svg";
+        await Downloader.DownloadAsync(fileName, "image/svg+xml", Encoding.UTF8.GetBytes(svg));
+        ShowStatus(StatusMessages.ForSaved(fileName), isError: false);
+    }
+
+    private async Task SavePngAsync()
+    {
+        if (!HasCurrentCode())
+        {
+            return;
+        }
+
+        string fileName = OutputFileName.For(content) + ".png";
+        await Downloader.DownloadAsync(fileName, "image/png", PngWriter.Write(symbol, settings));
+        ShowStatus(StatusMessages.ForSaved(fileName), isError: false);
+    }
+
+    private async Task CopyPngAsync()
+    {
+        if (!HasCurrentCode())
+        {
+            return;
+        }
+
+        bool isCopied = await Clipboard.CopyPngAsync(PngWriter.Write(symbol, settings));
+
+        if (isCopied)
+        {
+            ShowStatus(StatusMessages.ForCopiedPng(), isError: false);
+        }
+        else
+        {
+            ShowStatus(StatusMessages.ForCopyPngFailure(), isError: true);
+        }
+    }
+
+    private async Task CopyShareLinkAsync()
+    {
+        if (!HasCurrentCode())
+        {
+            return;
+        }
+
+        string link = Navigation.BaseUri + "#" + ShareLink.CreateHash(content, settings);
+        bool isCopied = await Clipboard.CopyTextAsync(link);
+
+        if (isCopied)
+        {
+            bool containsPassword = content.Type == ContentType.Wifi && content.Wifi.HasPassword;
+            ShowStatus(StatusMessages.ForCopiedLink(containsPassword), isError: false);
+        }
+        else
+        {
+            ShowStatus(StatusMessages.ForCopyLinkFailure(), isError: true);
+        }
+    }
+
+    private async Task PrintAsync()
+    {
+        if (!HasCurrentCode())
+        {
+            return;
+        }
+
+        // Blazor draws the page at the first await of a click. So the page shows the current code
+        // before the browser takes it for the print, also if the click came during the pause in typing.
+        await Task.Yield();
+        await Printer.PrintAsync();
+    }
+
+    private void ShowStatus(string message, bool isError)
+    {
+        statusMessage = message;
+        statusIsError = isError;
+    }
+}

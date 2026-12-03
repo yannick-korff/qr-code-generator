@@ -1,0 +1,20 @@
+<div class="input-row">
+    <label class="wide">
+        Phone number
+        <input type="tel" autocomplete="off" placeholder="+49 30 123456"
+               @bind="Phone.Number" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<p class="hint">
+    Phones that scan the code offer to call the number. Spaces, dashes and brackets are left out.
+    With the country code like +49, the number also works from abroad.
+</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public PhoneCall Phone { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+}

@@ -1,0 +1,111 @@
+<section class="card" aria-labelledby="settings-title">
+    <h2 id="settings-title">Settings</h2>
+
+    <div class="input-row">
+        <label class="wide">
+            Error correction
+            <select @bind="Settings.ErrorCorrection" @bind:after="OnChanged.InvokeAsync">
+                <option value="@ErrorCorrection.L">L (7 %)</option>
+                <option value="@ErrorCorrection.M">M (15 %)</option>
+                <option value="@ErrorCorrection.Q">Q (25 %)</option>
+                <option value="@ErrorCorrection.H">H (30 %)</option>
+            </select>
+        </label>
+        <label>
+            Quiet zone
+            <input type="number" min="0" max="@QrSettings.MaximumQuietZone" step="1"
+                   @bind="Settings.QuietZone" @bind:after="OnChanged.InvokeAsync" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label class="checkbox">
+            <input type="checkbox" @bind="Settings.RaiseErrorCorrection" @bind:after="OnChanged.InvokeAsync" />
+            Raise the error correction if the code keeps its size
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            Color
+            <input type="color" @bind="ForegroundHex" @bind:event="oninput" @bind:after="OnColorChanged.InvokeAsync" />
+        </label>
+        <label>
+            Background
+            <input type="color" @bind="BackgroundHex" @bind:event="oninput" @bind:after="OnColorChanged.InvokeAsync" />
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label class="checkbox">
+            <input type="checkbox" @bind="Settings.TransparentBackground" @bind:after="OnChanged.InvokeAsync" />
+            Transparent background
+        </label>
+    </div>
+
+    <div class="input-row">
+        <label>
+            PNG width
+            <select @bind="Settings.PngWidth" @bind:after="OnChanged.InvokeAsync">
+                @foreach (int width in QrSettings.PngWidths)
+                {
+                    <option value="@width">@width px</option>
+                }
+            </select>
+        </label>
+        <label>
+            Print width (mm)
+            <input type="number" min="@QrSettings.MinimumPrintWidth" max="@QrSettings.MaximumPrintWidth" step="1"
+                   @bind="Settings.PrintWidth" @bind:after="OnChanged.InvokeAsync" />
+        </label>
+    </div>
+
+    <p class="hint">
+        The error correction restores a dirty or covered part of the code.
+        The quiet zone is the empty border, the standard asks for @QrSettings.DefaultQuietZone modules.
+        The print width includes it.
+        @if (Settings.TransparentBackground)
+        {
+            <text>With a transparent background, the background color is only used for the preview and the contrast check.</text>
+        }
+    </p>
+
+    @if (Settings.CheckColors() != ColorWarning.None)
+    {
+        <p class="message warning">@StatusMessages.ForColors(Settings.CheckColors())</p>
+    }
+
+    <div class="button-row">
+        <button type="button" class="button small" @onclick="OnReset">reset settings</button>
+    </div>
+    <p class="hint settings-memory">This browser remembers the settings, but never the content.</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public QrSettings Settings { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    /// <summary>
+    /// The color fields report every step while the color is being picked, so the page can wait for a pause, as with typing.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnColorChanged { get; set; }
+
+    [Parameter]
+    public EventCallback OnReset { get; set; }
+
+    private string ForegroundHex
+    {
+        get => Settings.Foreground.ToHex();
+        set => Settings.Foreground = RgbColor.TryParse(value, out RgbColor color) ? color : Settings.Foreground;
+    }
+
+    private string BackgroundHex
+    {
+        get => Settings.Background.ToHex();
+        set => Settings.Background = RgbColor.TryParse(value, out RgbColor color) ? color : Settings.Background;
+    }
+}

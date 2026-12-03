@@ -1,0 +1,56 @@
+<div class="input-row">
+    <label class="wide">
+        Network name (SSID)
+        <input type="text" autocomplete="off" spellcheck="false"
+               @bind="Network.Name" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+    <label>
+        Security
+        <select @bind="Network.Security" @bind:after="OnChanged.InvokeAsync">
+            <option value="@WifiSecurity.Wpa">WPA/WPA2/WPA3</option>
+            <option value="@WifiSecurity.Wep">WEP</option>
+            <option value="@WifiSecurity.None">none</option>
+        </select>
+    </label>
+</div>
+
+<div class="input-row">
+    <label class="wide">
+        Password
+        <input type="@(isPasswordVisible ? "text" : "password")" autocomplete="off" spellcheck="false"
+               disabled="@(Network.Security == WifiSecurity.None)"
+               @bind="Network.Password" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+    @*
+        The text stays "show password", and aria-pressed tells whether the password is shown.
+        A text that changed to "hide" would contradict the pressed state for screen readers.
+    *@
+    <button type="button" class="button small password-toggle"
+            aria-pressed="@(isPasswordVisible ? "true" : "false")" @onclick="TogglePasswordVisibility">
+        show password
+    </button>
+</div>
+
+<div class="input-row">
+    <label class="checkbox">
+        <input type="checkbox" @bind="Network.IsHidden" @bind:after="OnChanged.InvokeAsync" />
+        Hidden network
+    </label>
+</div>
+
+<p class="hint">Phones that scan the code offer to join the network, without typing the password.</p>
+
+@code {
+    private bool isPasswordVisible;
+
+    [Parameter, EditorRequired]
+    public WifiNetwork Network { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+    private void TogglePasswordVisibility()
+    {
+        isPasswordVisible = !isPasswordVisible;
+    }
+}

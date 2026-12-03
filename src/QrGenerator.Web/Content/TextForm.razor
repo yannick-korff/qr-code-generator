@@ -1,0 +1,14 @@
+<label class="text-field">
+    Text or link
+    <textarea rows="5" spellcheck="false" placeholder="https://example.com"
+              @bind="Content.Text" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync"></textarea>
+</label>
+<p class="hint">A link starts with https://, so that phones open it instead of showing it as text.</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public QrContent Content { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+}

@@ -1,0 +1,95 @@
+# Runs the unit tests and publishes the Blazor app to GitHub Pages.
+# The app is only published if all tests pass. Pull requests are tested, but not published.
+
+name: Test and deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A new push cancels the older run of the same branch, including its deployment.
+# Otherwise the older run could finish last and publish the older version.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Only reading by default. The rights to publish are given to the deploy job alone,
+# so the tests of a pull request run without them.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The SDK version comes from global.json, so every run builds with the same SDK.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Run unit tests
+        run: dotnet test QrGenerator.slnx --configuration Release
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Publish the Blazor app
+        run: dotnet publish src/QrGenerator.Web/QrGenerator.Web.csproj --configuration Release --output publish
+
+      # GitHub Pages serves the app from a sub path like /qr-code-generator/ instead of /.
+      # Blazor loads its files relative to the base path, so it has to match the repository name.
+      # sed changes nothing if the tag in index.html is written differently, so the result is checked.
+      # Without the check, the site would be published and only show the loading circle.
+      - name: Set the base path to the repository name
+        run: |
+          sed -i 's|<base href="/" />|<base href="/${{ github.event.repository.name }}/" />|' publish/wwwroot/index.html
+          grep -q '<base href="/${{ github.event.repository.name }}/" />' publish/wwwroot/index.html
+
+      # app.css keeps its name, because the fingerprint placeholder of .NET does not work in a <link>.
+      # The commit in the address makes it a new file for the browser after every deploy, so no old
+      # copy from the cache is mixed with the new page. The check makes the step fail if sed found nothing.
+      - name: Load the new app.css after every deploy
+        run: |
+          sed -i 's|href="css/app.css"|href="css/app.css?v=${{ github.sha }}"|' publish/wwwroot/index.html
+          grep -q 'href="css/app.css?v=${{ github.sha }}"' publish/wwwroot/index.html
+
+      # Without this file, GitHub Pages ignores folders that start with an underscore,
+      # which would hide the "_framework" folder of Blazor.
+      - name: Disable Jekyll processing
+        run: touch publish/wwwroot/.nojekyll
+
+      # GitHub Pages shows 404.html for unknown paths. A copy of index.html lets Blazor
+      # handle these paths itself, so a reload on a sub page still works.
+      - name: Add a fallback page for unknown paths
+        run: cp publish/wwwroot/index.html publish/wwwroot/404.html
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/wwwroot
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

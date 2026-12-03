@@ -1,0 +1,71 @@
+<div class="input-row">
+    <label>
+        First name
+        <input type="text" autocomplete="off" @bind="Contact.FirstName" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+    <label>
+        Last name
+        <input type="text" autocomplete="off" @bind="Contact.LastName" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Organization
+        <input type="text" autocomplete="off" @bind="Contact.Organization" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+    <label>
+        Job title
+        <input type="text" autocomplete="off" @bind="Contact.JobTitle" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Phone
+        <input type="tel" autocomplete="off" @bind="Contact.Phone" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+    <label>
+        Email
+        <input type="email" autocomplete="off" spellcheck="false" @bind="Contact.Email" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label class="wide">
+        Website
+        <input type="url" autocomplete="off" spellcheck="false" placeholder="https://" @bind="Contact.Website" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label class="wide">
+        Street
+        <input type="text" autocomplete="off" @bind="Contact.Street" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label>
+        Postal code
+        <input type="text" autocomplete="off" @bind="Contact.PostalCode" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+    <label>
+        City
+        <input type="text" autocomplete="off" @bind="Contact.City" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+    <label>
+        Country
+        <input type="text" autocomplete="off" @bind="Contact.Country" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<p class="hint">Phones that scan the code offer to save the contact. Empty fields are left out.</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public ContactCard Contact { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+}

@@ -1,0 +1,193 @@
+/*
+ * Only the parts of the QR Code Generator. Colors, font, cards, fields, buttons, messages and the touch rules
+ * come from the shared terminal style, which index.html loads before this file:
+ * https://yannick-korff.github.io/terminal-style/v1/terminal.css
+ *
+ * The rules here lie outside any cascade layer, so they win over the shared style.
+ * Fields must not get their own font here, see the README of the terminal style.
+ */
+
+/* ---------- Page layout ---------- */
+
+.page-header,
+.workspace,
+.page-footer {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding-left: 12px;
+    padding-right: 12px;
+}
+
+/*
+ * Two columns on a wide screen: the inputs on the left, the code on the right.
+ * On a narrow screen, the code moves below the inputs.
+ */
+.workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    align-items: start;
+}
+
+.input-column {
+    display: grid;
+    gap: 8px;
+}
+
+@media (min-width: 820px) {
+    .workspace {
+        grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+    }
+
+    /* The code stays visible while the inputs of a contact scroll. */
+    .code-card {
+        position: sticky;
+        top: 10px;
+    }
+}
+
+/* ---------- Kind of content ---------- */
+
+.type-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 4px 0 8px;
+}
+
+.type-button[aria-pressed="true"] {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--highlight);
+    font-weight: 700;
+}
+
+/*
+ * The shared style only covers input and select. The text area gets the same look here.
+ * It needs its own font, because it is not covered by the touch rule of the shared style.
+ */
+.text-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-bottom: 6px;
+    font-size: 0.78rem;
+    color: var(--muted);
+}
+
+.text-field textarea {
+    width: 100%;
+    min-height: 6em;
+    padding: 3px 6px;
+    font: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--background);
+    border: 1px solid var(--control-border);
+    border-radius: 0;
+    resize: vertical;
+}
+
+.text-field textarea:focus {
+    outline: 1px solid var(--accent);
+    outline-offset: -1px;
+    border-color: var(--accent);
+}
+
+@media (hover: none) and (pointer: coarse) {
+    .text-field textarea {
+        font-size: 16px;
+    }
+}
+
+/* The button stands next to the password field, at the height of the field and not of its label. */
+.password-toggle {
+    align-self: flex-end;
+}
+
+/* The pressed button shows the state without changing its text. */
+.password-toggle[aria-pressed="true"] {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+/* ---------- Settings ---------- */
+
+/* The color field of the browser only shows a colored area. A fixed height keeps it in line with the other fields. */
+.input-row input[type="color"] {
+    height: 2em;
+    padding: 1px 2px;
+    cursor: pointer;
+}
+
+.settings-memory {
+    margin: 6px 0 0;
+}
+
+/* ---------- Code ---------- */
+
+/* The code keeps its own colors in both themes, because that is how it is saved. */
+.qr-preview {
+    width: 100%;
+    max-width: 320px;
+    margin: 6px auto;
+}
+
+/* While the user types, the old code fades, until the new one is calculated after a short pause. */
+.qr-preview.outdated {
+    opacity: 0.35;
+}
+
+.qr-preview svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.summary {
+    margin: 4px 0 8px;
+    text-align: center;
+}
+
+.empty-code {
+    margin: 16px 0;
+}
+
+.png-size {
+    margin: 6px 0 0;
+}
+
+/* The status line looks like the output of a command. Screen readers skip the sign. */
+.code-card .message[role="status"]:not(:empty)::before {
+    content: "> ";
+    content: "> " / "";
+}
+
+/* ---------- Print ---------- */
+
+/* Only the code is printed. */
+@media print {
+    .page-header,
+    .page-footer,
+    .input-column,
+    .code-card .button-row,
+    .code-card .hint,
+    .code-card .message {
+        display: none;
+    }
+
+    .code-card {
+        border: none;
+    }
+
+    /*
+     * The code gets the print width from the settings, like the saved SVG and PNG.
+     * A print width larger than the paper is limited to the width of the page, so the code stays whole.
+     */
+    .qr-preview {
+        width: var(--print-width);
+        max-width: 100%;
+    }
+}

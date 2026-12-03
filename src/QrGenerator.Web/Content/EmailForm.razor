@@ -1,0 +1,29 @@
+<div class="input-row">
+    <label class="wide">
+        Email address
+        <input type="email" autocomplete="off" spellcheck="false" placeholder="name@example.com"
+               @bind="Email.Address" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<div class="input-row">
+    <label class="wide">
+        Subject
+        <input type="text" autocomplete="off" @bind="Email.Subject" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+    </label>
+</div>
+
+<label class="text-field">
+    Text
+    <textarea rows="4" @bind="Email.Body" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync"></textarea>
+</label>
+
+<p class="hint">Phones that scan the code open a new email in the mail app. Subject and text can still be changed there.</p>
+
+@code {
+    [Parameter, EditorRequired]
+    public EmailMessage Email { get; set; } = default!;
+
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+}

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QrGenerator.Core/QrGenerator.Core.csproj" />
+    <Project Path="src/QrGenerator.Web/QrGenerator.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QrGenerator.Core.Tests/QrGenerator.Core.Tests.csproj" />
+    <Project Path="tests/QrGenerator.Web.Tests/QrGenerator.Web.Tests.csproj" />
+  </Folder>
+</Solution>
