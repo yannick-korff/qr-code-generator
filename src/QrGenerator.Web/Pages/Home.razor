@@ -37,7 +37,7 @@
                 <WifiForm Network="content.Wifi" OnChanged="UpdateCodeAfterPauseAsync" />
                 break;
             case ContentType.Contact:
-                <ContactForm Contact="content.Contact" OnChanged="UpdateCodeAfterPauseAsync" />
+                <ContactForm @key="loadedLinkCount" Contact="content.Contact" OnChanged="UpdateCodeAfterPauseAsync" />
                 break;
             case ContentType.Email:
                 <EmailForm Email="content.Email" OnChanged="UpdateCodeAfterPauseAsync" />
@@ -163,6 +163,11 @@
     private bool statusIsError;
 
     /// <summary>
+    /// A new value creates the contact form anew, so it decides again whether to show all fields.
+    /// </summary>
+    private int loadedLinkCount;
+
+    /// <summary>
     /// The settings as they were last stored, or as a shared link set them. Only a change by the user is stored,
     /// so a shared link does not replace the remembered settings just by being opened.
     /// Null while the remembered settings are still being loaded.
@@ -271,6 +276,7 @@
         {
             storedSettings = SettingsValues.ToText(settings);
             logo = null;
+            loadedLinkCount++;
             UpdateCode();
             StateHasChanged();
         }

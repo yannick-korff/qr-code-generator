@@ -226,6 +226,18 @@ public class HomeTests : BunitContext
     }
 
     [Fact]
+    public void AContactLinkPastedIntoTheOpenFormShowsAllFields()
+    {
+        IRenderedComponent<Home> page = RenderPage();
+        Button(page, "contact").Click();
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/#contact?firstName=Erika&nickname=Eri");
+
+        page.WaitForAssertion(() => Assert.Equal("Eri", Field(page, "Nickname").GetAttribute("value")));
+        Assert.Single(page.FindAll("button"), button => button.TextContent.Trim() == "fewer fields");
+    }
+
+    [Fact]
     public void AWrongAdditionalLineIsReported()
     {
         IRenderedComponent<Home> page = RenderPage();
