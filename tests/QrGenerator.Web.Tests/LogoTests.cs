@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using AngleSharp.Dom;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -212,5 +213,80 @@ public class LogoTests : BunitContext
 
         JSRuntimeInvocation copy = JSInterop.VerifyInvoke(ClipboardWriter.ImageScriptFunction);
         Assert.Equal(SomeLogo.DataUri, Assert.IsType<LogoBox>(copy.Arguments[1]).DataUri);
+    }
+    /// <summary>
+    /// The answer of the script for a logo that is opaque over its whole area.
+    /// </summary>
+    private void MeasureAnOpaqueSquareLogo(int sizePercent)
+    {
+        LogoArea area = LogoArea.For(QrSymbol.TryEncode(Address, ErrorCorrection.H)!, sizePercent);
+        byte[] opacity = Enumerable.Repeat((byte)255, area.Size * area.Size).ToArray();
+        JSInterop.Setup<byte[]?>(LogoPainter.OpacityFunction, invocation => (int)invocation.Arguments[1]! == area.Size).SetResult(opacity);
+    }
+
+    /// <summary>
+    /// The dark modules as the SVG writer draws them for the code with the given border around an opaque square logo.
+    /// </summary>
+    private static string ExpectedModules(int sizePercent, int border)
+    {
+        QrSymbol symbol = QrSymbol.TryEncode(Address, ErrorCorrection.H)!;
+        LogoArea area = LogoArea.For(symbol, sizePercent);
+        byte[] opacity = Enumerable.Repeat((byte)255, area.Size * area.Size).ToArray();
+        QrSymbol drawn = LogoBorder.Draw(symbol, area, opacity, border).Symbol;
+        return Modules(SvgWriter.Write(drawn, new QrSettings { LogoSize = sizePercent, LogoBorder = border }));
+    }
+
+    private static string Modules(string svg)
+    {
+        return Regex.Match(svg, "<path [^>]*d=\"([^\"]*)\"").Groups[1].Value;
+    }
+
+    [Fact]
+    public void TheModulesAroundTheLogoAreLight()
+    {
+        MeasureAnOpaqueSquareLogo(20);
+        JSInterop.Setup<string?>(SettingsStorage.LoadLogoFunction).SetResult(SomeLogo.DataUri);
+
+        IRenderedComponent<Home> page = RenderPageWithAddress();
+
+        page.WaitForAssertion(() => Assert.Equal(ExpectedModules(20, 1), Modules(page.Find(".qr-preview").InnerHtml)));
+        Assert.NotEqual(ExpectedModules(20, 0), ExpectedModules(20, 1));
+        Assert.Equal(SomeLogo.DataUri, JSInterop.VerifyInvoke(LogoPainter.OpacityFunction).Arguments[0]);
+    }
+
+    [Fact]
+    public void WithoutBorderTheLogoIsNotMeasured()
+    {
+        MeasureAnOpaqueSquareLogo(20);
+        JSInterop.Setup<string?>(SettingsStorage.LoadLogoFunction).SetResult(SomeLogo.DataUri);
+        IRenderedComponent<Home> page = RenderPageWithAddress();
+        page.WaitForAssertion(() => Assert.Equal(ExpectedModules(20, 1), Modules(page.Find(".qr-preview").InnerHtml)));
+
+        Field(page, "Logo border").Change("0");
+
+        page.WaitForAssertion(() => Assert.Equal(ExpectedModules(20, 0), Modules(page.Find(".qr-preview").InnerHtml)));
+    }
+
+    [Fact]
+    public void ABorderThatDoesNotFitIsLeftOutWithAHint()
+    {
+        MeasureAnOpaqueSquareLogo(20);
+        MeasureAnOpaqueSquareLogo(35);
+        JSInterop.Setup<string?>(SettingsStorage.LoadLogoFunction).SetResult(SomeLogo.DataUri);
+        IRenderedComponent<Home> page = RenderPageWithAddress();
+
+        Field(page, "Logo size").Change("35");
+
+        page.WaitForAssertion(() => Assert.Contains(Messages(page), text => text.StartsWith("The logo border is left out")));
+        Assert.Equal(ExpectedModules(35, 0), Modules(page.Find(".qr-preview").InnerHtml));
+    }
+
+    [Fact]
+    public void TheLogoBorderIsDisabledWithoutLogo()
+    {
+        IRenderedComponent<Home> page = RenderPageWithAddress();
+
+        Assert.True(Field(page, "Logo border").HasAttribute("disabled"));
+        Assert.Empty(JSInterop.Invocations[LogoPainter.OpacityFunction]);
     }
 }

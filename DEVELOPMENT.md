@@ -6,7 +6,7 @@ In the following, the technology, the setup and the structure of the QR Code Gen
 
 The app is written in C# with Blazor WebAssembly on .NET 10 and runs entirely in the browser. The logic lies in a class library without user interface, the user interface in a Blazor project that uses it. This serves testability, maintainability and reusability, because the logic can be tested without a browser.
 
-Blazor does everything in C# except four things, which are done in `wwwroot/js/qr-generator.js`: saving and sharing a file, writing to the clipboard, using the local storage of the browser and drawing a logo into a PNG. C# cannot decode images in WebAssembly, so the browser draws the logo on a canvas, both for the saved PNG and for the image that is read back. The script gets a fingerprint in its file name, like the files of Blazor itself. Printing calls the function `print` of the browser directly, what is printed is decided by the print rules in `app.css`.
+Blazor does everything in C# except four things, which are done in `wwwroot/js/qr-generator.js`: saving and sharing a file, writing to the clipboard, using the local storage of the browser and drawing a logo into a PNG. C# cannot decode images in WebAssembly, so the browser draws the logo on a canvas, both for the saved PNG and for the image that is read back. For the logo border, the script `logoOpacity` also measures the highest opacity of the logo over each module of its area, with 8 × 8 samples per module. The script gets a fingerprint in its file name, like the files of Blazor itself. Printing calls the function `print` of the browser directly, what is printed is decided by the print rules in `app.css`.
 
 ## Setup and tests
 
@@ -24,7 +24,7 @@ The tests are run with:
 dotnet test QrGenerator.slnx
 ```
 
-The tests of QrGenerator.Core read every code back with ZXing.Net, the library behind many scanner apps, through the same `CodeReader` that the app uses for the logo check. For the logo, they also cover the worst case: a completely dark logo area of every logo size is still read. No character set is given to ZXing, so it has to find out the encoding itself, as a phone does. Thus, the tests check that a scanner reads exactly the given text, including umlauts and emojis. The PNG files are decoded by a small reader in the tests and then read with ZXing as well.
+The tests of QrGenerator.Core read every code back with ZXing.Net, the library behind many scanner apps, through the same `CodeReader` that the app uses for the logo check. For the logo, they also cover the worst case: a completely dark logo area of every logo size is still read, also with each logo border around it. No character set is given to ZXing, so it has to find out the encoding itself, as a phone does. Thus, the tests check that a scanner reads exactly the given text, including umlauts and emojis. The PNG files are decoded by a small reader in the tests and then read with ZXing as well.
 
 The tests of QrGenerator.Web render the page with bUnit, fill in the fields, click the buttons and take the saved files, the copied image, the copied link and the stored settings from the calls of the script.
 
@@ -34,13 +34,13 @@ The tests of QrGenerator.Web render the page with bUnit, fill in the fields, cli
 src/
   QrGenerator.Core/           logic only, no user interface
     Content/                  the kinds of content, the text stored in the code, file names
-    Logos/                    logo, its area in the code and reading a code back
+    Logos/                    logo, its area and border in the code, reading a code back
     Rendering/                modules of the code, settings, colors, SVG and PNG
   QrGenerator.Web/            Blazor WebAssembly user interface
     Content/                  input fields of the kinds of content
     Settings/                 input fields of the settings
     Downloads/                saving a file through the script
-    Logos/                    drawing the logo into a PNG through the script, result of the check
+    Logos/                    drawing and measuring the logo through the script, result of the check
     Printing/                 opening the print dialog
     Sharing/                  share link, settings as named values, clipboard and share menu
     Storage/                  remembered settings in the browser
@@ -80,7 +80,7 @@ The share link is created by the button `copy link`, while `share` hands the PNG
 
 The remembered settings use the same format for the settings alone, under the key `qr-generator.settings` in the local storage. The settings of a shared link win over the remembered ones and are only stored when the user changes a setting afterwards.
 
-The logo is stored as a data URI under the key `qr-generator.logo`. It is not part of the share link, and the page does not add a remembered logo to a shared link, so a link shows the same code for everybody. The size of the logo is a setting with the key `logoSize`.
+The logo is stored as a data URI under the key `qr-generator.logo`. It is not part of the share link, and the page does not add a remembered logo to a shared link, so a link shows the same code for everybody. The size of the logo is a setting with the key `logoSize`, the width of its border one with the key `logoBorder`.
 
 ## Dependencies
 
@@ -109,5 +109,6 @@ For the first publication, GitHub Pages has to be enabled once in the repository
 
 - **Speed:** .NET runs interpreted in WebAssembly. A code with 2000 bytes takes about 0.3 s in the published app, so the page only calculates the code after a pause in typing. Compiling ahead of time (AOT) would be faster, but makes the download considerably larger and needs the WebAssembly workload in the build, which is not justified for this delay.
 - **Logo check:** The check reads the code with ZXing. Other scanner apps can be less tolerant, so the README advises to scan a code with a logo with a phone. If the browser cannot draw the logo on the canvas, the page reports that the code was not checked.
+- **Logo border:** A module counts as covered if a pixel of the logo over it is at least half opaque (`LogoBorder.CoveringOpacity`). Around these modules, the modules within the border width are drawn light, in a round neighborhood, except the function patterns (finders with separators, format and version information, timing and alignment patterns, `FunctionPatterns`). The border is narrowed as long as the cleared modules and the modules that the logo touches at all are more than the square of the largest logo size (`LogoBorder.Draw`). The tests read a completely dark square and round logo with every size and border back, in the fullest code of 13 versions from 1 to 40. This rule counts modules, not codewords, so it is a rule of thumb that the tests confirm, not a proof. The measurement needs the browser, so the code is first shown without the border and drawn again a moment later. It is kept per logo and area size, and the drawn border is kept while only the colors, the quiet zone or the sizes of the files change.
 - **Share menu:** The browser only opens it right after a click. With a logo, the PNG is drawn first, and a strict browser could then refuse the menu. The page reports this and points to `copy png`. The share menu has only been checked in the tests and with a replaced `navigator.share`, not on a phone.
 - **Look:** No test checks the look. The bUnit tests only check classes and texts, so a change of `app.css` or of the shared style is checked in the browser.

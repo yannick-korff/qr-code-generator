@@ -49,6 +49,25 @@ public sealed class QrSymbol
     public bool IsDark(int column, int row) => darkModules[row, column];
 
     /// <summary>
+    /// The same code in which the given modules are light. The version and the error correction stay,
+    /// as the scanner restores the cleared modules through the error correction. Used for the border around a logo.
+    /// </summary>
+    public QrSymbol WithLightModules(Func<int, int, bool> isLight)
+    {
+        var modules = new bool[Size, Size];
+
+        for (int row = 0; row < Size; row++)
+        {
+            for (int column = 0; column < Size; column++)
+            {
+                modules[row, column] = darkModules[row, column] && !isLight(column, row);
+            }
+        }
+
+        return new QrSymbol(Version, ErrorCorrection, modules);
+    }
+
+    /// <summary>
     /// Encodes the text with the smallest version that fits. Returns null if the text is too long for a QR code.
     /// </summary>
     public static QrSymbol? TryEncode(string text, ErrorCorrection errorCorrection)

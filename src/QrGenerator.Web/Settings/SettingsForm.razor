@@ -69,6 +69,15 @@
                 }
             </select>
         </label>
+        <label>
+            Logo border
+            <select disabled="@(Logo is null)" @bind="Settings.LogoBorder" @bind:after="OnChanged.InvokeAsync">
+                @foreach (int width in LogoBorder.Widths)
+                {
+                    <option value="@width">@BorderName(width)</option>
+                }
+            </select>
+        </label>
     </div>
 
     @if (Logo is not null)
@@ -152,6 +161,16 @@
     public EventCallback<QrLogo?> OnLogoChanged { get; set; }
 
     private string logoProblem = "";
+
+    /// <summary>
+    /// The width of the light border around the logo, as shown in the list.
+    /// </summary>
+    private static string BorderName(int width) => width switch
+    {
+        0 => "none",
+        1 => "1 module",
+        _ => $"{width} modules",
+    };
 
     private string ForegroundHex
     {

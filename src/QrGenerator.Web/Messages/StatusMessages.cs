@@ -103,6 +103,14 @@ public static class StatusMessages
         _ => throw new UnreachableException(),
     };
 
+    /// <summary>
+    /// The light border around the logo is narrower than chosen, because the logo and its border would hide
+    /// more modules than the error correction can be relied on to restore.
+    /// </summary>
+    public static string ForNarrowerLogoBorder(int width) => width == 0
+        ? "The logo border is left out, as the code could otherwise not be read for sure. A smaller logo leaves room for it."
+        : $"The logo border is {width} module wide, as the code could otherwise not be read for sure. A smaller logo leaves room for a wider one.";
+
     public static string ForSaved(string fileName) => $"Saved {fileName}.";
 
     public static string ForPngWithLogoFailure()

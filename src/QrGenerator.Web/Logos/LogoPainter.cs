@@ -10,6 +10,7 @@ public sealed class LogoPainter
 {
     public const string PngFunction = "qrGenerator.pngWithLogo";
     public const string GrayFunction = "qrGenerator.grayWithLogo";
+    public const string OpacityFunction = "qrGenerator.logoOpacity";
 
     private readonly IJSRuntime javaScript;
 
@@ -38,6 +39,22 @@ public sealed class LogoPainter
         try
         {
             return await javaScript.InvokeAsync<byte[]?>(GrayFunction, streamReference, logo, background.ToHex());
+        }
+        catch (JSException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The highest opacity of the logo over each module of an area with the given number of modules per side,
+    /// row by row, for <see cref="LogoBorder"/>. Returns null if the browser cannot draw the image.
+    /// </summary>
+    public async Task<byte[]?> LogoOpacityAsync(QrLogo logo, int modules)
+    {
+        try
+        {
+            return await javaScript.InvokeAsync<byte[]?>(OpacityFunction, logo.DataUri, modules);
         }
         catch (JSException)
         {

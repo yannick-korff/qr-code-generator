@@ -28,6 +28,7 @@ public sealed class QrSettings
     private int printWidth = 40;
     private int pngWidth = 1024;
     private int logoSize = 20;
+    private int logoBorder = 1;
 
     /// <summary>
     /// The lowest error correction. With <see cref="RaiseErrorCorrection"/>, the code can get a higher one.
@@ -87,6 +88,16 @@ public sealed class QrSettings
     {
         get => logoSize;
         set => logoSize = LogoSizes.MinBy(size => Math.Abs(size - value));
+    }
+
+    /// <summary>
+    /// The width of the light border around the shape of the logo in modules, one of <see cref="Core.LogoBorder.Widths"/>.
+    /// 0 keeps all modules. Another value is set to the nearest of the widths.
+    /// </summary>
+    public int LogoBorder
+    {
+        get => logoBorder;
+        set => logoBorder = Core.LogoBorder.Widths.MinBy(width => Math.Abs(width - value));
     }
 
     public ColorWarning CheckColors()

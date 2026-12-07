@@ -117,6 +117,10 @@
         {
             <p class="@(logoCheck == LogoCheck.Readable ? "message info" : "message warning")">@StatusMessages.ForLogoCheck(logoCheck)</p>
         }
+        @if (logoBorderWidth < settings.LogoBorder)
+        {
+            <p class="message info">@StatusMessages.ForNarrowerLogoBorder(logoBorderWidth)</p>
+        }
         <p class="message warning">A copied link does not contain the logo.</p>
     }
 
@@ -148,7 +152,36 @@
     private string svgBeingChecked = "";
     private string checkedSvg = "";
 
+    /// <summary>
+    /// The code as QRCoder encoded it. It is kept, so a change of the drawing does not encode the code again.
+    /// </summary>
+    private QrSymbol? encodedSymbol;
+
+    /// <summary>
+    /// The code as it is drawn: the encoded code with the light border around the logo, if there is one.
+    /// </summary>
     private QrSymbol? symbol;
+
+    /// <summary>
+    /// The opacity of the logo over the modules of its area, by the number of modules per side of the area.
+    /// Measuring it needs the browser, so it is kept for the logo it belongs to. Null if the browser could not draw the logo.
+    /// </summary>
+    private readonly Dictionary<int, byte[]?> logoOpacityBySize = [];
+    private QrLogo? measuredLogo;
+
+    /// <summary>
+    /// The width of the drawn border around the logo. It can be narrower than chosen, see <see cref="LogoBorder.Draw"/>.
+    /// Until the logo is measured, it counts as the chosen width, so no hint flashes up.
+    /// </summary>
+    private int logoBorderWidth;
+
+    private BorderedCode? lastBorder;
+
+    /// <summary>
+    /// The last code with a border around the logo and what it was drawn from.
+    /// </summary>
+    private sealed record BorderedCode(QrSymbol Encoded, byte[] Opacity, int WantedWidth, QrSymbol Symbol, int Width);
+
     private string problemMessage = "";
     private string? encodedPayload;
     private ErrorCorrection encodedErrorCorrection;
@@ -214,7 +247,88 @@
             await Storage.SaveAsync(settings);
         }
 
+        // The code is shown at once without the border. With the border, it is rendered again and then checked.
+        if (await MeasureLogoIfMissingAsync())
+        {
+            StateHasChanged();
+            return;
+        }
+
         await CheckLogoIfChangedAsync();
+    }
+
+    /// <summary>
+    /// Measures where the logo covers the modules, if the light border needs it and it is not known yet.
+    /// Draws the code again with the border. Returns whether the code has changed.
+    /// </summary>
+    private async Task<bool> MeasureLogoIfMissingAsync()
+    {
+        if (logo is null || encodedSymbol is null || settings.LogoBorder == 0 || isWaitingForPause)
+        {
+            return false;
+        }
+
+        LogoArea area = LogoArea.For(encodedSymbol, settings.LogoSize);
+
+        if (measuredLogo == logo && logoOpacityBySize.ContainsKey(area.Size))
+        {
+            return false;
+        }
+
+        QrLogo logoToMeasure = logo;
+        byte[]? opacity = await Painter.LogoOpacityAsync(logoToMeasure, area.Size);
+
+        // Another logo was chosen in the meantime. It is measured at the next rendering.
+        if (logo != logoToMeasure)
+        {
+            return false;
+        }
+
+        if (measuredLogo != logoToMeasure)
+        {
+            logoOpacityBySize.Clear();
+            measuredLogo = logoToMeasure;
+        }
+
+        logoOpacityBySize[area.Size] = opacity;
+        CreateCode();
+        return true;
+    }
+
+    /// <summary>
+    /// The encoded code with the light border around the logo. Without a measured logo, the code is drawn without it.
+    /// </summary>
+    private QrSymbol WithLogoBorder(QrSymbol encoded)
+    {
+        logoBorderWidth = settings.LogoBorder;
+
+        if (logo is null || settings.LogoBorder == 0 || measuredLogo != logo)
+        {
+            return encoded;
+        }
+
+        LogoArea area = LogoArea.For(encoded, settings.LogoSize);
+
+        if (logoOpacityBySize.GetValueOrDefault(area.Size) is not byte[] opacity)
+        {
+            return encoded;
+        }
+
+        // The border only changes with the code, the measured logo and the chosen width. Calculating it takes a moment
+        // for a large code, so a change of the colors or the quiet zone keeps it.
+        bool isBorderChanged = lastBorder is null
+            || lastBorder.Encoded != encoded
+            || lastBorder.Opacity != opacity
+            || lastBorder.WantedWidth != settings.LogoBorder;
+
+        if (isBorderChanged)
+        {
+            (QrSymbol bordered, int width) = LogoBorder.Draw(encoded, area, opacity, settings.LogoBorder);
+            lastBorder = new BorderedCode(encoded, opacity, settings.LogoBorder, bordered, width);
+        }
+
+        logoBorderWidth = lastBorder!.Width;
+        return lastBorder.Symbol;
     }
 
     /// <summary>
@@ -375,6 +489,7 @@
     {
         if (content.IsEmpty || !content.IsValid)
         {
+            encodedSymbol = null;
             symbol = null;
             problemMessage = content.IsEmpty ? "" : StatusMessages.ForInvalidContent(content.Type);
             encodedPayload = null;
@@ -394,21 +509,23 @@
 
         if (isEncodingChanged)
         {
-            symbol = raiseErrorCorrection
+            encodedSymbol = raiseErrorCorrection
                 ? QrSymbol.TryEncodeWithHighestErrorCorrection(payload, errorCorrection)
                 : QrSymbol.TryEncode(payload, errorCorrection);
 
-            problemMessage = symbol is null ? StatusMessages.ForTooLong(errorCorrection) : "";
+            problemMessage = encodedSymbol is null ? StatusMessages.ForTooLong(errorCorrection) : "";
             encodedPayload = payload;
             encodedErrorCorrection = errorCorrection;
             encodedWithRaise = raiseErrorCorrection;
         }
 
-        if (symbol is null)
+        if (encodedSymbol is null)
         {
+            symbol = null;
             return;
         }
 
+        symbol = WithLogoBorder(encodedSymbol);
         svg = SvgWriter.Write(symbol, settings, logo);
         symbolSummary = StatusMessages.ForSymbol(symbol, errorCorrection, payload);
         pngWidth = PngWriter.ImageWidth(symbol, settings);
@@ -422,6 +539,7 @@
             return;
         }
 
+        await MeasureLogoIfMissingAsync();
         string fileName = OutputFileName.For(content) + ".svg";
         await Downloader.DownloadAsync(fileName, "image/svg+xml", Encoding.UTF8.GetBytes(svg));
         ShowStatus(StatusMessages.ForSaved(fileName), isError: false);
@@ -434,6 +552,7 @@
             return;
         }
 
+        await MeasureLogoIfMissingAsync();
         string fileName = OutputFileName.For(content) + ".png";
         byte[]? png = await TryCreatePngAsync(symbol);
 
@@ -456,6 +575,7 @@
             return;
         }
 
+        await MeasureLogoIfMissingAsync();
         string fileName = OutputFileName.For(content) + ".png";
         byte[]? png = await TryCreatePngAsync(symbol);
 
@@ -569,6 +689,8 @@
         {
             return;
         }
+
+        await MeasureLogoIfMissingAsync();
 
         // Blazor draws the page at the first await of a click. So the page shows the current code
         // before the browser takes it for the print, also if the click came during the pause in typing.

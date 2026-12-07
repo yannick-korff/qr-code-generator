@@ -38,6 +38,29 @@ public static class QrReader
     }
 
     /// <summary>
+    /// Reads the code with the covered modules drawn dark. Returns null if nothing can be read.
+    /// </summary>
+    public static string? TryRead(QrSymbol symbol, Func<int, int, bool> isCovered)
+    {
+        int width = (symbol.Size + 2 * QuietZone) * PixelsPerModule;
+        var luminances = new byte[width * width];
+
+        for (int y = 0; y < width; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                int column = x / PixelsPerModule - QuietZone;
+                int row = y / PixelsPerModule - QuietZone;
+                bool isInside = column >= 0 && row >= 0 && column < symbol.Size && row < symbol.Size;
+                bool isDark = isInside && (isCovered(column, row) || symbol.IsDark(column, row));
+                luminances[y * width + x] = isDark ? (byte)0 : (byte)255;
+            }
+        }
+
+        return CodeReader.TryRead(luminances, width, width);
+    }
+
+    /// <summary>
     /// Reads a gray image with one byte per pixel, 0 for black and 255 for white.
     /// </summary>
     public static string Read(byte[] luminances, int width, int height)

@@ -53,6 +53,7 @@ Table 2 lists the settings. Your browser remembers them and your logo for your n
 | Transparent background | Leaves the background out, for example for colored flyers. The background color then only shows how the code will look. |
 | Logo | An image in the middle of the code, for example the logo of your company (see "Logo in the middle"). |
 | Logo size | The width of the logo, from 10 to 35 % of the code. |
+| Logo border | A light border of 1 or 2 modules around the shape of the logo, or none. 1 module by default. |
 | PNG width | The size of the PNG in pixels. |
 | Print width | The printed size in millimeters, including the quiet zone. The saved files and the page printed with `print` have this size. |
 
@@ -60,7 +61,9 @@ Table 2 lists the settings. Your browser remembers them and your logo for your n
 
 You choose a PNG, JPG, SVG or WebP image of up to 512 KB as logo. It covers the middle of the code, and phones restore the covered part through the error correction. Therefore, the code always uses the error correction H while a logo is set.
 
-The logo lies on top of the code. Where the logo is transparent, the code shows through, so a round logo fits without empty corners. If you want a free border around your logo, give the image a solid background with a margin.
+The logo lies on top of the code. Where the logo is transparent, the code shows through, so a round logo fits without empty corners. The logo border leaves the modules around the shape of the logo light, so a round logo gets a round border and a square logo a square one. The border is made of whole modules, so its edge is stepped. The parts that a scanner needs to find the code, like the three squares in the corners, are never cleared.
+
+The cleared modules are restored by the error correction as well. If the logo and its border would hide more of the code than the largest logo alone, the border gets narrower or is left out, and a note below the code says so. This happens with a logo of 30 or 35 % and with small codes.
 
 After every change, the page reads the code back, as a scanner app does, and shows the result below the code: "The code was read back with the logo." or a warning. Your browser remembers the logo, until you remove it with `remove logo`. A copied link does not contain the logo, so it shows the code without it.
 

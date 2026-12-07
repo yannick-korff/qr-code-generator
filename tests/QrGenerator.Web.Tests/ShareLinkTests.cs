@@ -19,7 +19,7 @@ public class ShareLinkTests
         string hash = ShareLink.CreateHash(content, settings);
 
         Assert.Equal("text?text=Gr%C3%BC%C3%9Fe%20%26%20more"
-            + "&ecc=H&raise=1&zone=2&color=123456&background=ffffff&transparent=0&png=512&print=40&logoSize=20", hash);
+            + "&ecc=H&raise=1&zone=2&color=123456&background=ffffff&transparent=0&png=512&print=40&logoSize=20&logoBorder=1", hash);
     }
 
     [Fact]

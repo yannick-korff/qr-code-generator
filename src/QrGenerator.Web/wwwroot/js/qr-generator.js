@@ -150,6 +150,48 @@
         return gray;
     }
 
+    /*
+     * Where the logo covers the modules of its area: the highest opacity of the logo over each module, 0 to 255,
+     * row by row. The logo is placed as in drawLogo, with several samples per module, so a thin part counts as well.
+     * C# draws the light border around the logo from it.
+     */
+    async function logoOpacity(dataUri, modules) {
+        const samples = 8;
+        const image = await loadImage(dataUri);
+        const size = modules * samples;
+
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const context = canvas.getContext("2d");
+
+        const imageWidth = image.naturalWidth || 1;
+        const imageHeight = image.naturalHeight || 1;
+        const scale = Math.min(size / imageWidth, size / imageHeight);
+        const width = imageWidth * scale;
+        const height = imageHeight * scale;
+        context.imageSmoothingEnabled = true;
+        context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+
+        const pixels = context.getImageData(0, 0, size, size).data;
+        const opacity = new Uint8Array(modules * modules);
+
+        for (let y = 0; y < size; y++) {
+            const row = Math.floor(y / samples) * modules;
+
+            for (let x = 0; x < size; x++) {
+                const alpha = pixels[(y * size + x) * 4 + 3];
+                const index = row + Math.floor(x / samples);
+
+                if (alpha > opacity[index]) {
+                    opacity[index] = alpha;
+                }
+            }
+        }
+
+        return opacity;
+    }
+
     const settingsKey = "qr-generator.settings";
 
     /*
@@ -196,7 +238,7 @@
     }
 
     window.qrGenerator = {
-        downloadFile, sharePng, copyText, copyPng, pngWithLogo, grayWithLogo,
+        downloadFile, sharePng, copyText, copyPng, pngWithLogo, grayWithLogo, logoOpacity,
         loadSettings, saveSettings, loadLogo, saveLogo, removeLogo,
     };
 })();

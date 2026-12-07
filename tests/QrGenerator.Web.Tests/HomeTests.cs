@@ -149,7 +149,7 @@ public class HomeTests : BunitContext
 
         JSRuntimeInvocation copy = JSInterop.VerifyInvoke(ClipboardWriter.TextScriptFunction);
         Assert.Equal("http://localhost/#wifi?ssid=Home&security=Wpa&hidden=0&password=secret"
-            + "&ecc=M&raise=1&zone=4&color=000000&background=ffffff&transparent=0&png=1024&print=40&logoSize=20",
+            + "&ecc=M&raise=1&zone=4&color=000000&background=ffffff&transparent=0&png=1024&print=40&logoSize=20&logoBorder=1",
             copy.Arguments[0]);
         Assert.Equal("Link copied. It contains all inputs, including the WiFi password.", Status(page));
     }

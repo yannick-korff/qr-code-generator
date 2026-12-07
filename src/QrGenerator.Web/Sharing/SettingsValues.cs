@@ -19,6 +19,7 @@ public static class SettingsValues
         values["png"] = settings.PngWidth.ToString(CultureInfo.InvariantCulture);
         values["print"] = settings.PrintWidth.ToString(CultureInfo.InvariantCulture);
         values["logoSize"] = settings.LogoSize.ToString(CultureInfo.InvariantCulture);
+        values["logoBorder"] = settings.LogoBorder.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -37,6 +38,7 @@ public static class SettingsValues
         settings.PrintWidth = values.GetInt("print", defaults.PrintWidth, QrSettings.MinimumPrintWidth, QrSettings.MaximumPrintWidth);
         settings.PngWidth = values.GetInt("png", defaults.PngWidth, 0, int.MaxValue);
         settings.LogoSize = values.GetInt("logoSize", defaults.LogoSize, 0, 100);
+        settings.LogoBorder = values.GetInt("logoBorder", defaults.LogoBorder, 0, 100);
     }
 
     public static string ToText(QrSettings settings)

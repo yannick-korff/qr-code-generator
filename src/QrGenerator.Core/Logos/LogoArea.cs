@@ -4,8 +4,8 @@ namespace QrGenerator.Core;
 /// The square in the middle of the code that the logo covers, in modules of the symbol without quiet zone.
 /// </summary>
 /// <remarks>
-/// The modules under the logo stay. Transparent parts of the logo show them, so a round or free-form logo needs no
-/// special area. Whoever wants a free border around the logo gives the logo an opaque background with a margin.
+/// The area is always a square. A round or free-form logo needs no special area: with <see cref="LogoBorder"/>,
+/// the modules around the shape of the logo are drawn light; without it, transparent parts of the logo show the modules.
 /// The scanner restores the covered modules through the error correction, so the code is always encoded with level H.
 /// The area never touches the parts that a scanner needs to find and read the code: the three finder patterns,
 /// the timing patterns and the format information. They all lie within 9 modules of the edges.
