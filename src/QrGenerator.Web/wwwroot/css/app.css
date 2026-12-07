@@ -31,9 +31,19 @@
     align-items: start;
 }
 
+/*
+ * A grid column grows with its longest word by default. "minmax(0, 1fr)" keeps the cards within their column,
+ * and long words like a web address or a file name wrap instead of pushing the column under the code.
+ */
 .input-column {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+}
+
+.workspace .hint,
+.workspace .message {
+    overflow-wrap: anywhere;
 }
 
 @media (min-width: 820px) {
