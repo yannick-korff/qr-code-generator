@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using System.Text;
+
 namespace QrGenerator.Core.Tests;
 
 public class PngWriterTests
@@ -53,6 +56,73 @@ public class PngWriterTests
         Assert.False(png.IsForeground(quietZonePixels - 1, quietZonePixels));
         // The top left corner of the finder pattern starts right after the quiet zone.
         Assert.True(png.IsForeground(quietZonePixels, quietZonePixels));
+    }
+
+    [Fact]
+    public void AFixedModuleSizeIsUsedForTheCheck()
+    {
+        PngReader png = PngReader.Read(PngWriter.Write(Symbol, new QrSettings { QuietZone = 4 }, pixelsPerModule: 3));
+
+        Assert.Equal((Symbol.Size + 8) * 3, png.Width);
+        Assert.Equal(Text, png.ReadQrCode());
+    }
+
+    [Fact]
+    public void ThePrintWidthIsAddedToAPngFromTheBrowser()
+    {
+        var settings = new QrSettings { PngWidth = 1024, PrintWidth = 40 };
+        byte[] png = PngWriter.Write(Symbol, settings);
+
+        byte[] changed = PngWriter.SetPrintWidth(png, 80);
+
+        PngReader result = PngReader.Read(changed);
+        Assert.Equal(1023 * 1000 / 80, result.PixelsPerMeter, tolerance: 1);
+        Assert.Equal(1, CountChunks(changed, "pHYs"));
+        Assert.Equal(Text, result.ReadQrCode());
+    }
+
+    [Fact]
+    public void APngWithoutResolutionGetsOne()
+    {
+        byte[] png = PngWriter.Write(Symbol, new QrSettings { PngWidth = 256 });
+        byte[] withoutResolution = RemoveChunk(png, "pHYs");
+
+        PngReader result = PngReader.Read(PngWriter.SetPrintWidth(withoutResolution, 40));
+
+        Assert.True(result.PixelsPerMeter > 0);
+    }
+
+    private static int CountChunks(byte[] png, string type)
+    {
+        int count = 0;
+
+        for (int position = 8; position < png.Length;)
+        {
+            int length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(position));
+            count += Encoding.ASCII.GetString(png, position + 4, 4) == type ? 1 : 0;
+            position += 12 + length;
+        }
+
+        return count;
+    }
+
+    private static byte[] RemoveChunk(byte[] png, string type)
+    {
+        var result = new List<byte>(png[..8]);
+
+        for (int position = 8; position < png.Length;)
+        {
+            int length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(position));
+
+            if (Encoding.ASCII.GetString(png, position + 4, 4) != type)
+            {
+                result.AddRange(png[position..(position + 12 + length)]);
+            }
+
+            position += 12 + length;
+        }
+
+        return [.. result];
     }
 
     [Fact]

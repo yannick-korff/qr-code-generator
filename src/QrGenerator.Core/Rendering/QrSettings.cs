@@ -18,9 +18,16 @@ public sealed class QrSettings
 
     public static readonly IReadOnlyList<int> PngWidths = [256, 512, 1024, 2048];
 
+    /// <summary>
+    /// The widths of the logo as a share of the code. Up to 35 %, error correction H restores the covered modules
+    /// even under a completely dark logo. At 40 %, some versions can no longer be read.
+    /// </summary>
+    public static readonly IReadOnlyList<int> LogoSizes = [10, 15, 20, 25, 30, 35];
+
     private int quietZone = DefaultQuietZone;
     private int printWidth = 40;
     private int pngWidth = 1024;
+    private int logoSize = 20;
 
     /// <summary>
     /// The lowest error correction. With <see cref="RaiseErrorCorrection"/>, the code can get a higher one.
@@ -70,6 +77,16 @@ public sealed class QrSettings
     {
         get => printWidth;
         set => printWidth = Math.Clamp(value, MinimumPrintWidth, MaximumPrintWidth);
+    }
+
+    /// <summary>
+    /// The width of the logo in percent of the code, one of <see cref="LogoSizes"/>.
+    /// Another value is set to the nearest of the sizes.
+    /// </summary>
+    public int LogoSize
+    {
+        get => logoSize;
+        set => logoSize = LogoSizes.MinBy(size => Math.Abs(size - value));
     }
 
     public ColorWarning CheckColors()

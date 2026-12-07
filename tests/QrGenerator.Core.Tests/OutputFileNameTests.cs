@@ -30,8 +30,8 @@ public class OutputFileNameTests
         Assert.Equal("contact-Erika-Mustermann", NameFor(content =>
         {
             content.Type = ContentType.Contact;
-            content.Contact.FirstName = "Erika";
-            content.Contact.LastName = "Mustermann";
+            content.Contact[ContactField.FirstName] = "Erika";
+            content.Contact[ContactField.LastName] = "Mustermann";
         }));
 
         Assert.Equal("email-info@example.com", NameFor(content =>

@@ -47,6 +47,27 @@ public class SvgWriterTests
     }
 
     [Fact]
+    public void ALogoIsDrawnOverTheModulesInTheMiddle()
+    {
+        QrLogo logo = QrLogo.Create("image/png", [1, 2, 3]);
+        var settings = new QrSettings { QuietZone = 4, LogoSize = 20 };
+        LogoArea area = LogoArea.For(Symbol, settings.LogoSize);
+
+        string svg = SvgWriter.Write(Symbol, settings, logo);
+
+        int start = area.Start + settings.QuietZone;
+        Assert.Contains($"<image href=\"{logo.DataUri}\" x=\"{start}\" y=\"{start}\" width=\"{area.Size}\" height=\"{area.Size}\"", svg);
+        Assert.True(svg.IndexOf("<path", StringComparison.Ordinal) < svg.IndexOf("<image", StringComparison.Ordinal));
+        Assert.Equal(SvgWriter.Write(Symbol, settings).Replace("</svg>", ""), svg[..svg.IndexOf("<image", StringComparison.Ordinal)]);
+    }
+
+    [Fact]
+    public void WithoutLogoThereIsNoImage()
+    {
+        Assert.DoesNotContain("<image", SvgWriter.Write(Symbol, new QrSettings()));
+    }
+
+    [Fact]
     public void ThePathCoversExactlyTheDarkModules()
     {
         var settings = new QrSettings { QuietZone = 3 };

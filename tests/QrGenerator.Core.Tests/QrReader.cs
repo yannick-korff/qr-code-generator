@@ -1,12 +1,7 @@
-using ZXing;
-using ZXing.Common;
-using ZXing.QrCode;
-
 namespace QrGenerator.Core.Tests;
 
 /// <summary>
-/// Reads a code with ZXing, the library behind many scanner apps. No character set is given,
-/// so ZXing has to find out the encoding itself, as a phone does.
+/// Reads a code with the <see cref="CodeReader"/> of the app and fails the test if nothing can be read.
 /// </summary>
 public static class QrReader
 {
@@ -14,6 +9,14 @@ public static class QrReader
     private const int QuietZone = 4;
 
     public static string Read(QrSymbol symbol)
+    {
+        return Read(symbol, coveredArea: null);
+    }
+
+    /// <summary>
+    /// Reads the code with all modules of the covered area drawn dark, which is the worst case for a logo.
+    /// </summary>
+    public static string Read(QrSymbol symbol, LogoArea? coveredArea)
     {
         int width = (symbol.Size + 2 * QuietZone) * PixelsPerModule;
         var luminances = new byte[width * width];
@@ -25,7 +28,9 @@ public static class QrReader
                 int column = x / PixelsPerModule - QuietZone;
                 int row = y / PixelsPerModule - QuietZone;
                 bool isInside = column >= 0 && row >= 0 && column < symbol.Size && row < symbol.Size;
-                luminances[y * width + x] = isInside && symbol.IsDark(column, row) ? (byte)0 : (byte)255;
+                bool isCovered = coveredArea is LogoArea area && area.Contains(column, row);
+                bool isDark = isInside && (isCovered || symbol.IsDark(column, row));
+                luminances[y * width + x] = isDark ? (byte)0 : (byte)255;
             }
         }
 
@@ -37,11 +42,9 @@ public static class QrReader
     /// </summary>
     public static string Read(byte[] luminances, int width, int height)
     {
-        var source = new RGBLuminanceSource(luminances, width, height, RGBLuminanceSource.BitmapFormat.Gray8);
-        var image = new BinaryBitmap(new HybridBinarizer(source));
-        Result? result = new QRCodeReader().decode(image);
+        string? text = CodeReader.TryRead(luminances, width, height);
 
-        Assert.NotNull(result);
-        return result.Text;
+        Assert.NotNull(text);
+        return text;
     }
 }

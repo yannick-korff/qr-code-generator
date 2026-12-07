@@ -46,9 +46,12 @@ public static class PngWriter
         return (int)Math.Round(ImageWidth(symbol, settings) * MillimetersPerInch / settings.PrintWidth);
     }
 
-    public static byte[] Write(QrSymbol symbol, QrSettings settings)
+    /// <param name="pixelsPerModule">A fixed size of the modules instead of the PNG width from the settings,
+    /// for the check whether the code can be read back.</param>
+    public static byte[] Write(QrSymbol symbol, QrSettings settings, int? pixelsPerModule = null)
     {
-        int width = ImageWidth(symbol, settings);
+        int modulePixels = pixelsPerModule ?? PixelsPerModule(symbol, settings);
+        int width = (symbol.Size + 2 * settings.QuietZone) * modulePixels;
 
         using var file = new MemoryStream();
         file.Write(Signature);
@@ -62,9 +65,44 @@ public static class PngWriter
             WriteChunk(file, "tRNS", [FullyTransparent]);
         }
 
-        WriteChunk(file, "pHYs", PhysicalSize(width, settings));
-        WriteChunk(file, "IDAT", Compress(Pixels(symbol, settings, width)));
+        WriteChunk(file, "pHYs", PhysicalSize(width, settings.PrintWidth));
+        WriteChunk(file, "IDAT", Compress(Pixels(symbol, settings.QuietZone, modulePixels, width)));
         WriteChunk(file, "IEND", []);
+        return file.ToArray();
+    }
+
+    /// <summary>
+    /// Sets the resolution of a PNG from another source, so it is printed at the print width as well.
+    /// The browser writes the PNG with a logo without this information.
+    /// </summary>
+    public static byte[] SetPrintWidth(byte[] png, int printWidth)
+    {
+        int width = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(Signature.Length + 8));
+
+        using var file = new MemoryStream();
+        file.Write(Signature);
+        int position = Signature.Length;
+
+        while (position < png.Length)
+        {
+            int length = BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(position));
+            string type = Encoding.ASCII.GetString(png, position + 4, 4);
+            int chunkEnd = position + 12 + length;
+
+            if (type != "pHYs")
+            {
+                file.Write(png.AsSpan(position, chunkEnd - position));
+            }
+
+            // The new resolution follows the header, as PNG requires it before the image data.
+            if (type == "IHDR")
+            {
+                WriteChunk(file, "pHYs", PhysicalSize(width, printWidth));
+            }
+
+            position = chunkEnd;
+        }
+
         return file.ToArray();
     }
 
@@ -82,9 +120,9 @@ public static class PngWriter
     /// <summary>
     /// The resolution in pixels per meter, so that programs print the image at the chosen print width.
     /// </summary>
-    private static byte[] PhysicalSize(int width, QrSettings settings)
+    private static byte[] PhysicalSize(int width, int printWidth)
     {
-        int pixelsPerMeter = (int)Math.Round(width * MillimetersPerMeter / settings.PrintWidth);
+        int pixelsPerMeter = (int)Math.Round(width * MillimetersPerMeter / printWidth);
 
         var physicalSize = new byte[9];
         BinaryPrimitives.WriteInt32BigEndian(physicalSize.AsSpan(0), pixelsPerMeter);
@@ -109,16 +147,15 @@ public static class PngWriter
     /// All pixel rows of one module row are equal. So each module row is calculated once and then copied.
     /// Calculating every pixel on its own took about 3 seconds for 2048 px in WebAssembly.
     /// </remarks>
-    private static byte[] Pixels(QrSymbol symbol, QrSettings settings, int width)
+    private static byte[] Pixels(QrSymbol symbol, int quietZone, int pixelsPerModule, int width)
     {
-        int pixelsPerModule = PixelsPerModule(symbol, settings);
-        int modules = symbol.Size + 2 * settings.QuietZone;
+        int modules = symbol.Size + 2 * quietZone;
         int bytesPerRow = 1 + (width + 7) / 8;
         var pixels = new byte[bytesPerRow * width];
 
         for (int moduleRow = 0; moduleRow < modules; moduleRow++)
         {
-            byte[] row = PixelRow(symbol, settings.QuietZone, moduleRow, pixelsPerModule, bytesPerRow);
+            byte[] row = PixelRow(symbol, quietZone, moduleRow, pixelsPerModule, bytesPerRow);
 
             for (int copy = 0; copy < pixelsPerModule; copy++)
             {

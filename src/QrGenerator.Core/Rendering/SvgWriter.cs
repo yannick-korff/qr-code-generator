@@ -9,8 +9,9 @@ public static class SvgWriter
 {
     /// <summary>
     /// The width and height are given in millimeters, so the file is printed at the chosen print width.
+    /// A logo is drawn over the modules of the <see cref="LogoArea"/>.
     /// </summary>
-    public static string Write(QrSymbol symbol, QrSettings settings)
+    public static string Write(QrSymbol symbol, QrSettings settings, QrLogo? logo = null)
     {
         int size = symbol.Size + 2 * settings.QuietZone;
         string printSize = $"{settings.PrintWidth}mm";
@@ -24,6 +25,14 @@ public static class SvgWriter
         }
 
         svg.Append($"<path fill=\"{settings.Foreground.ToHex()}\" d=\"{DarkModulesAsPath(symbol, settings.QuietZone)}\"/>");
+
+        if (logo is not null)
+        {
+            LogoArea area = LogoArea.For(symbol, settings.LogoSize);
+            int start = area.Start + settings.QuietZone;
+            svg.Append($"<image href=\"{logo.DataUri}\" x=\"{start}\" y=\"{start}\" width=\"{area.Size}\" height=\"{area.Size}\" preserveAspectRatio=\"xMidYMid meet\"/>");
+        }
+
         svg.Append("</svg>");
         return svg.ToString();
     }

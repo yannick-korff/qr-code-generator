@@ -31,6 +31,8 @@ public static class StatusMessages
         ContentType.Link => "This is not a valid web address. It looks like example.com or example.com/page.",
         ContentType.Location =>
             "The latitude must lie between -90 and 90 and the longitude between -180 and 180, for example 52.5163 and 13.3777.",
+        ContentType.Contact =>
+            "Every additional vCard line needs a name and a value, like NOTE:Hello. BEGIN, END and VERSION are written by the page.",
         _ => throw new UnreachableException(),
     };
 
@@ -82,7 +84,31 @@ public static class StatusMessages
         _ => throw new UnreachableException(),
     };
 
+    public static string ForLogoProblem(LogoProblem problem) => problem switch
+    {
+        LogoProblem.UnsupportedType => "This file is not used as a logo. Choose a PNG, JPG, SVG or WebP image.",
+        LogoProblem.TooLarge => $"The logo is larger than {QrLogo.MaximumBytes / 1024} KB. A smaller file keeps the page fast.",
+        LogoProblem.Empty => "The file of the logo is empty.",
+        LogoProblem.None => "",
+        _ => throw new UnreachableException(),
+    };
+
+    public static string ForLogoCheck(LogoCheck check) => check switch
+    {
+        LogoCheck.Readable => "The code was read back with the logo.",
+        LogoCheck.NotReadable =>
+            "A scanner could not read the code with this logo. A smaller logo, a larger quiet zone or more contrast helps.",
+        LogoCheck.Failed => "The browser could not draw the logo, so the code was not checked. Scan it with a phone before you use it.",
+        LogoCheck.NotChecked => "",
+        _ => throw new UnreachableException(),
+    };
+
     public static string ForSaved(string fileName) => $"Saved {fileName}.";
+
+    public static string ForPngWithLogoFailure()
+    {
+        return "The browser could not draw the logo into the PNG. The SVG contains the logo as well.";
+    }
 
     public static string ForCopiedPng() => "Copied the PNG to the clipboard.";
 
@@ -90,6 +116,14 @@ public static class StatusMessages
     {
         return "The PNG could not be copied, because the browser does not allow images in the clipboard. Saving it still works.";
     }
+
+    public static string ForSharedPng(string fileName) => $"Shared {fileName}.";
+
+    public static string ForShareFailure(ShareResult result) => result switch
+    {
+        ShareResult.Unsupported => "This browser cannot share images. Use copy png or save png instead.",
+        _ => "The PNG could not be shared. Use copy png or save png instead.",
+    };
 
     public static string ForCopiedLink(bool containsPassword)
     {

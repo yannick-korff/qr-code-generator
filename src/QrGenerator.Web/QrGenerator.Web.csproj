@@ -29,12 +29,21 @@
   </ItemGroup>
 
   <!--
+    ZXing reads many kinds of barcodes, the app only needs its QR code reader. The library is not marked as trimmable,
+    so without this line all of it is published. The app calls the reader directly, without reflection.
+  -->
+  <ItemGroup>
+    <TrimmableAssembly Include="zxing" />
+  </ItemGroup>
+
+  <!--
     The folders of the project are also its namespaces. The plain C# classes are available in every file,
     the components (Content, Layout) through _Imports.razor, because Razor only finds components there.
   -->
   <ItemGroup>
     <Using Include="QrGenerator.Core" />
     <Using Include="QrGenerator.Web.Downloads" />
+    <Using Include="QrGenerator.Web.Logos" />
     <Using Include="QrGenerator.Web.Messages" />
     <Using Include="QrGenerator.Web.Printing" />
     <Using Include="QrGenerator.Web.Sharing" />

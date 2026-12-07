@@ -1,15 +1,27 @@
+@using Microsoft.AspNetCore.Components.Forms
+
 <section class="card" aria-labelledby="settings-title">
     <h2 id="settings-title">Settings</h2>
 
     <div class="input-row">
         <label class="wide">
             Error correction
-            <select @bind="Settings.ErrorCorrection" @bind:after="OnChanged.InvokeAsync">
-                <option value="@ErrorCorrection.L">L (7 %)</option>
-                <option value="@ErrorCorrection.M">M (15 %)</option>
-                <option value="@ErrorCorrection.Q">Q (25 %)</option>
-                <option value="@ErrorCorrection.H">H (30 %)</option>
-            </select>
+            @* With a logo, the code always uses H. The chosen level is kept for the time without logo. *@
+            @if (Logo is null)
+            {
+                <select @bind="Settings.ErrorCorrection" @bind:after="OnChanged.InvokeAsync">
+                    <option value="@ErrorCorrection.L">L (7 %)</option>
+                    <option value="@ErrorCorrection.M">M (15 %)</option>
+                    <option value="@ErrorCorrection.Q">Q (25 %)</option>
+                    <option value="@ErrorCorrection.H">H (30 %)</option>
+                </select>
+            }
+            else
+            {
+                <select disabled>
+                    <option>H (30 %)</option>
+                </select>
+            }
         </label>
         <label>
             Quiet zone
@@ -20,7 +32,7 @@
 
     <div class="input-row">
         <label class="checkbox">
-            <input type="checkbox" @bind="Settings.RaiseErrorCorrection" @bind:after="OnChanged.InvokeAsync" />
+            <input type="checkbox" disabled="@(Logo is not null)" @bind="Settings.RaiseErrorCorrection" @bind:after="OnChanged.InvokeAsync" />
             Raise the error correction if the code keeps its size
         </label>
     </div>
@@ -42,6 +54,35 @@
             Transparent background
         </label>
     </div>
+
+    <div class="input-row">
+        <label class="wide">
+            Logo
+            <InputFile accept="@string.Join(",", QrLogo.FileExtensions)" OnChange="ChooseLogoAsync" />
+        </label>
+        <label>
+            Logo size
+            <select disabled="@(Logo is null)" @bind="Settings.LogoSize" @bind:after="OnChanged.InvokeAsync">
+                @foreach (int size in QrSettings.LogoSizes)
+                {
+                    <option value="@size">@size %</option>
+                }
+            </select>
+        </label>
+    </div>
+
+    @if (Logo is not null)
+    {
+        <div class="button-row logo-row">
+            <img class="logo-thumbnail" src="@Logo.DataUri" alt="Current logo" />
+            <button type="button" class="button small" @onclick="RemoveLogoAsync">remove logo</button>
+        </div>
+    }
+
+    @if (logoProblem.Length > 0)
+    {
+        <p class="message">@logoProblem</p>
+    }
 
     <div class="input-row">
         <label>
@@ -66,7 +107,11 @@
         The print width includes it.
         @if (Settings.TransparentBackground)
         {
-            <text>With a transparent background, the background color is only used for the preview and the contrast check.</text>
+            <text> With a transparent background, the background color is only used for the preview and the contrast check.</text>
+        }
+        @if (Logo is not null)
+        {
+            <text> With a logo, the error correction is always H, so the covered part of the code can be restored.</text>
         }
     </p>
 
@@ -78,7 +123,7 @@
     <div class="button-row">
         <button type="button" class="button small" @onclick="OnReset">reset settings</button>
     </div>
-    <p class="hint settings-memory">This browser remembers the settings, but never the content.</p>
+    <p class="hint settings-memory">This browser remembers the settings and the logo, but never the content.</p>
 </section>
 
 @code {
@@ -97,6 +142,17 @@
     [Parameter]
     public EventCallback OnReset { get; set; }
 
+    [Parameter]
+    public QrLogo? Logo { get; set; }
+
+    /// <summary>
+    /// Reports a newly chosen logo, or null when the logo is removed.
+    /// </summary>
+    [Parameter]
+    public EventCallback<QrLogo?> OnLogoChanged { get; set; }
+
+    private string logoProblem = "";
+
     private string ForegroundHex
     {
         get => Settings.Foreground.ToHex();
@@ -107,5 +163,32 @@
     {
         get => Settings.Background.ToHex();
         set => Settings.Background = RgbColor.TryParse(value, out RgbColor color) ? color : Settings.Background;
+    }
+
+    /// <summary>
+    /// The size is checked before the file is read, so a large file is never loaded into the memory of the tab.
+    /// </summary>
+    private async Task ChooseLogoAsync(InputFileChangeEventArgs e)
+    {
+        string contentType = QrLogo.ContentTypeOf(e.File.Name, e.File.ContentType);
+        LogoProblem problem = QrLogo.Check(contentType, e.File.Size);
+        logoProblem = StatusMessages.ForLogoProblem(problem);
+
+        if (problem != LogoProblem.None)
+        {
+            return;
+        }
+
+        using Stream file = e.File.OpenReadStream(QrLogo.MaximumBytes);
+        using var data = new MemoryStream();
+        await file.CopyToAsync(data);
+
+        await OnLogoChanged.InvokeAsync(QrLogo.Create(contentType, data.ToArray()));
+    }
+
+    private async Task RemoveLogoAsync()
+    {
+        logoProblem = "";
+        await OnLogoChanged.InvokeAsync(null);
     }
 }

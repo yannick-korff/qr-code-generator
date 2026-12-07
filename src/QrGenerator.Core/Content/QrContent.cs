@@ -40,12 +40,14 @@ public sealed class QrContent
     };
 
     /// <summary>
-    /// False if the inputs cannot be turned into a code. This only happens with a link or with coordinates.
+    /// False if the inputs cannot be turned into a code. This only happens with a link, with coordinates
+    /// or with additional lines of a contact.
     /// </summary>
     public bool IsValid => Type switch
     {
         ContentType.Link => Link.IsValid,
         ContentType.Location => Location.IsValid,
+        ContentType.Contact => Contact.IsValid,
         _ => true,
     };
 

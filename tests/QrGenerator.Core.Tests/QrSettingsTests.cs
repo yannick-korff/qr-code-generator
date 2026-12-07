@@ -25,6 +25,18 @@ public class QrSettingsTests
         Assert.Equal(expected, settings.PngWidth);
     }
 
+    [Theory]
+    [InlineData(20, 20)]
+    [InlineData(12, 10)]
+    [InlineData(0, 10)]
+    [InlineData(90, 35)]
+    public void TheLogoSizeIsOneOfTheOfferedSizes(int wanted, int expected)
+    {
+        var settings = new QrSettings { LogoSize = wanted };
+
+        Assert.Equal(expected, settings.LogoSize);
+    }
+
     [Fact]
     public void BlackOnWhiteNeedsNoWarning()
     {

@@ -19,6 +19,7 @@
     <Using Include="Xunit" />
     <Using Include="QrGenerator.Core" />
     <Using Include="QrGenerator.Web.Downloads" />
+    <Using Include="QrGenerator.Web.Logos" />
     <Using Include="QrGenerator.Web.Printing" />
     <Using Include="QrGenerator.Web.Sharing" />
     <Using Include="QrGenerator.Web.Storage" />

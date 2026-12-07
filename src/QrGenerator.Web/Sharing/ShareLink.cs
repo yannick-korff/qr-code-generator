@@ -159,36 +159,47 @@ public static class ShareLink
         email.Body = values.Get("body", "");
     }
 
+    /// <summary>
+    /// Only the filled fields are written, so the link stays short.
+    /// </summary>
     private static ShareValues ContactValues(ContactCard contact)
     {
-        return new ShareValues
+        var values = new ShareValues();
+
+        foreach (ContactField field in ContactField.All.Where(field => contact[field].Length > 0))
         {
-            ["firstName"] = contact.FirstName,
-            ["lastName"] = contact.LastName,
-            ["organization"] = contact.Organization,
-            ["jobTitle"] = contact.JobTitle,
-            ["phone"] = contact.Phone,
-            ["email"] = contact.Email,
-            ["website"] = contact.Website,
-            ["street"] = contact.Street,
-            ["postalCode"] = contact.PostalCode,
-            ["city"] = contact.City,
-            ["country"] = contact.Country,
-        };
+            values[field.Id] = contact[field];
+        }
+
+        if (contact.AdditionalLines.Length > 0)
+        {
+            values["additionalLines"] = contact.AdditionalLines;
+        }
+
+        return values;
     }
 
     private static void LoadContact(ShareValues values, ContactCard contact)
     {
-        contact.FirstName = values.Get("firstName", "");
-        contact.LastName = values.Get("lastName", "");
-        contact.Organization = values.Get("organization", "");
-        contact.JobTitle = values.Get("jobTitle", "");
-        contact.Phone = values.Get("phone", "");
-        contact.Email = values.Get("email", "");
-        contact.Website = values.Get("website", "");
-        contact.Street = values.Get("street", "");
-        contact.PostalCode = values.Get("postalCode", "");
-        contact.City = values.Get("city", "");
-        contact.Country = values.Get("country", "");
+        foreach (ContactField field in ContactField.All)
+        {
+            string valueOfOldLink = OldContactIds.TryGetValue(field.Id, out string? oldId) ? values.Get(oldId, "") : "";
+            contact[field] = values.Get(field.Id, valueOfOldLink);
+        }
+
+        contact.AdditionalLines = values.Get("additionalLines", "");
     }
+
+    /// <summary>
+    /// The names in the links of the first contact form, which had one phone, one email and one address.
+    /// </summary>
+    private static readonly Dictionary<string, string> OldContactIds = new()
+    {
+        [ContactField.Mobile.Id] = "phone",
+        [ContactField.WorkEmail.Id] = "email",
+        [ContactField.WorkStreet.Id] = "street",
+        [ContactField.WorkPostalCode.Id] = "postalCode",
+        [ContactField.WorkCity.Id] = "city",
+        [ContactField.WorkCountry.Id] = "country",
+    };
 }

@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using QrGenerator.Web.Logos;
 
 namespace QrGenerator.Web.Sharing;
 
@@ -26,11 +27,12 @@ public sealed class ClipboardWriter
         return await javaScript.InvokeAsync<bool>(TextScriptFunction, text);
     }
 
-    public async Task<bool> CopyPngAsync(byte[] png)
+    /// <param name="logo">The logo that the script draws into the PNG, or null for a code without logo.</param>
+    public async Task<bool> CopyPngAsync(byte[] png, LogoBox? logo)
     {
         using var stream = new MemoryStream(png, writable: false);
         using var streamReference = new DotNetStreamReference(stream);
 
-        return await javaScript.InvokeAsync<bool>(ImageScriptFunction, streamReference);
+        return await javaScript.InvokeAsync<bool>(ImageScriptFunction, streamReference, logo);
     }
 }

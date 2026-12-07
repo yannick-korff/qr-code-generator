@@ -4,39 +4,38 @@ namespace QrGenerator.Core;
 
 /// <summary>
 /// A contact as a vCard in version 3.0. A phone that scans the code offers to save the contact.
+/// The fields are described in <see cref="ContactField"/>.
 /// </summary>
 public sealed class ContactCard
 {
-    public string FirstName { get; set; } = "";
+    private static readonly string[] ReservedProperties = ["BEGIN", "END", "VERSION"];
 
-    public string LastName { get; set; } = "";
+    private readonly Dictionary<ContactField, string> values = [];
 
-    public string Organization { get; set; } = "";
+    public string this[ContactField field]
+    {
+        get => values.GetValueOrDefault(field, "");
+        set => values[field] = value;
+    }
 
-    public string JobTitle { get; set; } = "";
+    /// <summary>
+    /// vCard lines for everything without a field, for example "X-SOCIALPROFILE;TYPE=linkedin:https://…".
+    /// They are written into the vCard as they are, one per line.
+    /// </summary>
+    public string AdditionalLines { get; set; } = "";
 
-    public string Phone { get; set; } = "";
+    public bool IsEmpty => ContactField.All.All(contactField => IsBlank(this[contactField])) && IsBlank(AdditionalLines);
 
-    public string Email { get; set; } = "";
+    /// <summary>
+    /// False if an additional line has no name and value, or would end the vCard early.
+    /// </summary>
+    public bool IsValid => AdditionalLineList.All(IsValidAdditionalLine);
 
-    public string Website { get; set; } = "";
-
-    public string Street { get; set; } = "";
-
-    public string PostalCode { get; set; } = "";
-
-    public string City { get; set; } = "";
-
-    public string Country { get; set; } = "";
-
-    public bool IsEmpty => AllFields.All(string.IsNullOrWhiteSpace);
-
-    private IEnumerable<string> AllFields =>
-    [
-        FirstName, LastName, Organization, JobTitle, Phone, Email, Website, Street, PostalCode, City, Country,
-    ];
-
-    private bool HasAddress => !string.IsNullOrWhiteSpace(Street + PostalCode + City + Country);
+    /// <summary>
+    /// The filled fields that the form only shows with "more fields", the additional lines counted as one.
+    /// </summary>
+    public int FilledMoreFieldCount =>
+        ContactField.All.Count(contactField => !contactField.IsBasic && !IsBlank(this[contactField])) + (IsBlank(AdditionalLines) ? 0 : 1);
 
     /// <summary>
     /// The name that a phone shows for the contact. A vCard 3.0 always needs one,
@@ -46,10 +45,16 @@ public sealed class ContactCard
     {
         get
         {
-            string fullName = $"{FirstName.Trim()} {LastName.Trim()}".Trim();
-            return fullName.Length > 0 ? fullName : Organization.Trim();
+            ContactField[] nameParts =
+                [ContactField.Prefix, ContactField.FirstName, ContactField.MiddleName, ContactField.LastName, ContactField.Suffix];
+            string fullName = string.Join(" ", nameParts.Select(part => this[part].Trim()).Where(part => part.Length > 0));
+
+            return fullName.Length > 0 ? fullName : this[ContactField.Organization].Trim();
         }
     }
+
+    private IEnumerable<string> AdditionalLineList =>
+        AdditionalLines.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0);
 
     public string ToPayload()
     {
@@ -57,35 +62,59 @@ public sealed class ContactCard
         {
             "BEGIN:VCARD",
             "VERSION:3.0",
-            $"N:{Escape(LastName)};{Escape(FirstName)};;;",
             $"FN:{Escape(DisplayName)}",
         };
 
-        AddLineIfGiven(lines, "ORG", Organization);
-        AddLineIfGiven(lines, "TITLE", JobTitle);
-        AddLineIfGiven(lines, "TEL", Phone);
-        AddLineIfGiven(lines, "EMAIL", Email);
-        AddLineIfGiven(lines, "URL", Website);
-
-        if (HasAddress)
+        foreach (IGrouping<string, ContactField> property in ContactField.All.GroupBy(field => field.Property))
         {
-            // The parts of ADR are: post office box; extended address; street; city; region; postal code; country.
-            lines.Add($"ADR:;;{Escape(Street)};{Escape(City)};;{Escape(PostalCode)};{Escape(Country)}");
+            string value = PropertyValue(property);
+
+            // vCard 3.0 requires N, also if the contact only has an organization.
+            if (value.Length > 0 || property.Key == "N")
+            {
+                lines.Add($"{property.Key}:{value}");
+            }
         }
 
+        lines.AddRange(AdditionalLineList);
         lines.Add("END:VCARD");
 
         // vCard requires CRLF as the line break.
         return string.Join("\r\n", lines);
     }
 
-    private static void AddLineIfGiven(List<string> lines, string name, string value)
+    /// <summary>
+    /// The parts of a property, separated by ";", for example "Mustermann;Erika" for N.
+    /// Empty parts at the end are left out, as RFC 2426 allows.
+    /// </summary>
+    private string PropertyValue(IEnumerable<ContactField> fields)
     {
-        if (!string.IsNullOrWhiteSpace(value))
+        var parts = new string[fields.Max(field => field.Part) + 1];
+        Array.Fill(parts, "");
+
+        foreach (ContactField field in fields)
         {
-            lines.Add($"{name}:{Escape(value)}");
+            parts[field.Part] = Escape(this[field]);
         }
+
+        int usedPartCount = Array.FindLastIndex(parts, part => part.Length > 0) + 1;
+        return string.Join(";", parts.Take(usedPartCount));
     }
+
+    private static bool IsValidAdditionalLine(string line)
+    {
+        int separatorIndex = line.IndexOf(':');
+
+        if (separatorIndex <= 0)
+        {
+            return false;
+        }
+
+        string name = line[..separatorIndex].Split(';')[0].Trim();
+        return !ReservedProperties.Contains(name, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static bool IsBlank(string value) => string.IsNullOrWhiteSpace(value);
 
     private static string Escape(string value)
     {

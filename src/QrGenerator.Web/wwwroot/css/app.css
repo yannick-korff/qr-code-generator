@@ -77,7 +77,8 @@
     color: var(--muted);
 }
 
-.text-field textarea {
+.text-field textarea,
+.input-row textarea {
     width: 100%;
     min-height: 6em;
     padding: 3px 6px;
@@ -90,16 +91,41 @@
     resize: vertical;
 }
 
-.text-field textarea:focus {
+.text-field textarea:focus,
+.input-row textarea:focus {
     outline: 1px solid var(--accent);
     outline-offset: -1px;
     border-color: var(--accent);
 }
 
 @media (hover: none) and (pointer: coarse) {
-    .text-field textarea {
+    .text-field textarea,
+    .input-row textarea {
         font-size: 16px;
     }
+}
+
+/* ---------- Contact ---------- */
+
+/*
+ * The fields of all groups lie in the same columns, three at most, so a street or an email address stays readable.
+ * A single field, like the fax, keeps the width of one column instead of filling the row.
+ */
+.contact-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.contact-row label.full-width {
+    grid-column: 1 / -1;
+}
+
+/* A quiet heading for each group, like in the contacts app of a phone. */
+.field-group {
+    margin: 10px 0 4px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--accent);
 }
 
 /* The button stands next to the password field, at the height of the field and not of its label. */
@@ -120,6 +146,24 @@
     height: 2em;
     padding: 1px 2px;
     cursor: pointer;
+}
+
+/* The current logo, because the file field forgets the chosen file when the page is opened again. */
+.logo-row {
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+/*
+ * A transparent logo shows the background of the thumbnail. A light checkerboard keeps dark and light logos
+ * visible in both themes, and shows which parts of the logo are transparent.
+ */
+.logo-thumbnail {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    border: 1px solid var(--line);
+    background: repeating-conic-gradient(#ffffff 0% 25%, #cccccc 0% 50%) 0 0 / 8px 8px;
 }
 
 .settings-memory {

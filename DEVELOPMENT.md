@@ -6,7 +6,7 @@ In the following, the technology, the setup and the structure of the QR Code Gen
 
 The app is written in C# with Blazor WebAssembly on .NET 10 and runs entirely in the browser. The logic lies in a class library without user interface, the user interface in a Blazor project that uses it. This serves testability, maintainability and reusability, because the logic can be tested without a browser.
 
-Blazor does everything in C# except three things, which are done in `wwwroot/js/qr-generator.js`: saving a file, writing to the clipboard and using the local storage of the browser. The script gets a fingerprint in its file name, like the files of Blazor itself. Printing calls the function `print` of the browser directly, what is printed is decided by the print rules in `app.css`.
+Blazor does everything in C# except four things, which are done in `wwwroot/js/qr-generator.js`: saving and sharing a file, writing to the clipboard, using the local storage of the browser and drawing a logo into a PNG. C# cannot decode images in WebAssembly, so the browser draws the logo on a canvas, both for the saved PNG and for the image that is read back. The script gets a fingerprint in its file name, like the files of Blazor itself. Printing calls the function `print` of the browser directly, what is printed is decided by the print rules in `app.css`.
 
 ## Setup and tests
 
@@ -24,7 +24,7 @@ The tests are run with:
 dotnet test QrGenerator.slnx
 ```
 
-The tests of QrGenerator.Core read every code back with ZXing.Net, the library behind many scanner apps. No character set is given to ZXing, so it has to find out the encoding itself, as a phone does. Thus, the tests check that a scanner reads exactly the given text, including umlauts and emojis. The PNG files are decoded by a small reader in the tests and then read with ZXing as well.
+The tests of QrGenerator.Core read every code back with ZXing.Net, the library behind many scanner apps, through the same `CodeReader` that the app uses for the logo check. For the logo, they also cover the worst case: a completely dark logo area of every logo size is still read. No character set is given to ZXing, so it has to find out the encoding itself, as a phone does. Thus, the tests check that a scanner reads exactly the given text, including umlauts and emojis. The PNG files are decoded by a small reader in the tests and then read with ZXing as well.
 
 The tests of QrGenerator.Web render the page with bUnit, fill in the fields, click the buttons and take the saved files, the copied image, the copied link and the stored settings from the calls of the script.
 
@@ -34,13 +34,15 @@ The tests of QrGenerator.Web render the page with bUnit, fill in the fields, cli
 src/
   QrGenerator.Core/           logic only, no user interface
     Content/                  the kinds of content, the text stored in the code, file names
+    Logos/                    logo, its area in the code and reading a code back
     Rendering/                modules of the code, settings, colors, SVG and PNG
   QrGenerator.Web/            Blazor WebAssembly user interface
     Content/                  input fields of the kinds of content
     Settings/                 input fields of the settings
     Downloads/                saving a file through the script
+    Logos/                    drawing the logo into a PNG through the script, result of the check
     Printing/                 opening the print dialog
-    Sharing/                  share link, settings as named values and clipboard
+    Sharing/                  share link, settings as named values, clipboard and share menu
     Storage/                  remembered settings in the browser
     Messages/                 texts below the code
     Layout/, Pages/           page frame and start page
@@ -70,11 +72,15 @@ The content of a code is a plain text, and phones recognize its kind by the form
 | SMS | SMSTO format | `SMSTO:+491701234567:text` |
 | Location | geo link | `geo:52.5163,13.3777` |
 
+The fields of a contact are listed once in `ContactField.All`, each with its name in the link, its vCard property and its position in a property with several parts like N or ADR. The form, the vCard and the share link are built from this list, so a new field is one line there. A test checks that every field reaches the vCard and that no two fields share a name or a position.
+
 ## Share link and stored settings
 
-The share link holds the kind of content and its inputs after the `#`, followed by the settings, for example `…/#wifi?ssid=Home&security=Wpa&hidden=0&password=secret&ecc=M&raise=1&zone=4…`. Every value has a name, so an old link still works when the app gets a new input, and a missing or invalid value gets its default.
+The share link is created by the button `copy link`, while `share` hands the PNG to the share menu of the system. It holds the kind of content and its inputs after the `#`, followed by the settings, for example `…/#wifi?ssid=Home&security=Wpa&hidden=0&password=secret&ecc=M&raise=1&zone=4…`. Every value has a name, so an old link still works when the app gets a new input, and a missing or invalid value gets its default. A contact only writes its filled fields. The names of the first contact form, like `phone` or `city`, are still read and go to the mobile number and the work address.
 
 The remembered settings use the same format for the settings alone, under the key `qr-generator.settings` in the local storage. The settings of a shared link win over the remembered ones and are only stored when the user changes a setting afterwards.
+
+The logo is stored as a data URI under the key `qr-generator.logo`. It is not part of the share link, and the page does not add a remembered logo to a shared link, so a link shows the same code for everybody. The size of the logo is a setting with the key `logoSize`.
 
 ## Dependencies
 
@@ -85,9 +91,11 @@ Table 2 lists the dependencies.
 | Dependency | Version | Use | License |
 |---|---|---|---|
 | [QRCoder](https://github.com/codebude/QRCoder) | 1.9.0 | calculates the modules of the code | MIT |
-| [ZXing.Net](https://github.com/micjahn/ZXing.Net) | 0.16.11 | reads the codes back, only in the tests | Apache 2.0 |
+| [ZXing.Net](https://github.com/micjahn/ZXing.Net) | 0.16.11 | reads a code with a logo back, in the app and in the tests | Apache 2.0 |
 | xUnit, bUnit | 2.9.3, 2.15.2 | tests | Apache 2.0, MIT |
 | [Terminal style](https://github.com/yannick-korff/terminal-style) | v1 | shared look of the apps | MIT |
+
+ZXing is marked as trimmable in `QrGenerator.Web.csproj`, so only its QR code reader is published. This reduces it from about 230 KB to about 30 KB of compressed download.
 
 The terminal style is also used by [RF EMC Calc](https://github.com/yannick-korff/rf-emc-calc) and [PDF Merger](https://github.com/yannick-korff/pdf-merger). `index.html` loads it from a fixed address before the own `app.css`, which only holds what no other app needs. A change of the shared style reaches the app without a new build, after up to 10 minutes. The rules for such changes are described in the README of the terminal style.
 
@@ -100,4 +108,6 @@ For the first publication, GitHub Pages has to be enabled once in the repository
 ## Known limits
 
 - **Speed:** .NET runs interpreted in WebAssembly. A code with 2000 bytes takes about 0.3 s in the published app, so the page only calculates the code after a pause in typing. Compiling ahead of time (AOT) would be faster, but makes the download considerably larger and needs the WebAssembly workload in the build, which is not justified for this delay.
+- **Logo check:** The check reads the code with ZXing. Other scanner apps can be less tolerant, so the README advises to scan a code with a logo with a phone. If the browser cannot draw the logo on the canvas, the page reports that the code was not checked.
+- **Share menu:** The browser only opens it right after a click. With a logo, the PNG is drawn first, and a strict browser could then refuse the menu. The page reports this and points to `copy png`. The share menu has only been checked in the tests and with a replaced `navigator.share`, not on a phone.
 - **Look:** No test checks the look. The bUnit tests only check classes and texts, so a change of `app.css` or of the shared style is checked in the browser.

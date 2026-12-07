@@ -2,12 +2,15 @@
 @using System.Diagnostics
 @using System.Diagnostics.CodeAnalysis
 @using System.Text
+@using Microsoft.JSInterop
 @implements IDisposable
 @inject NavigationManager Navigation
 @inject FileDownloader Downloader
 @inject ClipboardWriter Clipboard
+@inject ImageSharer Sharer
 @inject SettingsStorage Storage
 @inject PagePrinter Printer
+@inject LogoPainter Painter
 
 <PageTitle>QR Code Generator</PageTitle>
 
@@ -56,7 +59,8 @@
         }
     </section>
 
-    <SettingsForm Settings="settings" OnChanged="UpdateCode" OnColorChanged="UpdateCodeAfterPauseAsync" OnReset="ResetSettings" />
+    <SettingsForm Settings="settings" Logo="logo" OnChanged="UpdateCode" OnColorChanged="UpdateCodeAfterPauseAsync"
+                  OnReset="ResetSettings" OnLogoChanged="ChangeLogoAsync" />
 </div>
 
 <section class="card code-card" aria-labelledby="code-title" aria-busy="@(isWaitingForPause ? "true" : "false")">
@@ -88,7 +92,8 @@
         <button type="button" class="button primary" disabled="@(symbol is null)" @onclick="SaveSvgAsync">save svg</button>
         <button type="button" class="button" disabled="@(symbol is null)" @onclick="SavePngAsync">save png</button>
         <button type="button" class="button" disabled="@(symbol is null)" @onclick="CopyPngAsync">copy png</button>
-        <button type="button" class="button" disabled="@(symbol is null)" @onclick="CopyShareLinkAsync">share</button>
+        <button type="button" class="button" disabled="@(symbol is null)" @onclick="SharePngAsync">share</button>
+        <button type="button" class="button" disabled="@(symbol is null)" @onclick="CopyShareLinkAsync">copy link</button>
         <button type="button" class="button" disabled="@(symbol is null)" @onclick="PrintAsync">print</button>
     </div>
 
@@ -103,7 +108,16 @@
 
     @if (content.Type == ContentType.Wifi && content.Wifi.HasPassword)
     {
-        <p class="message warning">The share link contains the WiFi password.</p>
+        <p class="message warning">A copied link contains the WiFi password.</p>
+    }
+
+    @if (logo is not null && symbol is not null)
+    {
+        @if (checkedSvg == svg && logoCheck != LogoCheck.NotChecked)
+        {
+            <p class="@(logoCheck == LogoCheck.Readable ? "message info" : "message warning")">@StatusMessages.ForLogoCheck(logoCheck)</p>
+        }
+        <p class="message warning">A copied link does not contain the logo.</p>
     }
 
     @*
@@ -122,8 +136,17 @@
     [Parameter]
     public TimeSpan TypingPause { get; set; } = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>
+    /// The size of a module in the image that is read back. Small enough to be quick, large enough for ZXing.
+    /// </summary>
+    private const int CheckPixelsPerModule = 4;
+
     private readonly QrContent content = new();
     private QrSettings settings = new();
+    private QrLogo? logo;
+    private LogoCheck logoCheck;
+    private string svgBeingChecked = "";
+    private string checkedSvg = "";
 
     private QrSymbol? symbol;
     private string problemMessage = "";
@@ -148,11 +171,18 @@
 
     /// <summary>
     /// The settings of a shared link win over the remembered ones, so the link shows the same code for everybody.
+    /// For the same reason, a remembered logo is not added to a shared link.
     /// </summary>
     protected override async Task OnInitializedAsync()
     {
         await Storage.LoadAsync(settings);
-        ShareLink.TryLoad(Navigation.Uri, content, settings);
+        bool isSharedLink = ShareLink.TryLoad(Navigation.Uri, content, settings);
+
+        if (!isSharedLink)
+        {
+            logo = await Storage.LoadLogoAsync();
+        }
+
         storedSettings = SettingsValues.ToText(settings);
         CreateCode();
         Navigation.LocationChanged += LoadChangedLink;
@@ -160,6 +190,7 @@
 
     /// <summary>
     /// Every way to change a setting ends with a new rendering of the page, so the settings are stored here.
+    /// The logo is checked here as well, so the new code is shown at once and the result follows a moment later.
     /// </summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -177,6 +208,51 @@
             storedSettings = currentSettings;
             await Storage.SaveAsync(settings);
         }
+
+        await CheckLogoIfChangedAsync();
+    }
+
+    /// <summary>
+    /// The code changes while it is being checked if the user goes on typing. The result then belongs to an older
+    /// code and is not shown, and the next rendering checks the current code.
+    /// </summary>
+    private async Task CheckLogoIfChangedAsync()
+    {
+        bool isAlreadyChecked = svg == checkedSvg || svg == svgBeingChecked;
+
+        if (logo is null || symbol is null || encodedPayload is null || isWaitingForPause || isAlreadyChecked)
+        {
+            return;
+        }
+
+        string svgToCheck = svg;
+        svgBeingChecked = svgToCheck;
+        LogoCheck result = await CheckLogoAsync(symbol, logo, encodedPayload);
+        svgBeingChecked = "";
+
+        logoCheck = result;
+        checkedSvg = svgToCheck;
+        StateHasChanged();
+    }
+
+    /// <summary>
+    /// Draws the code with its logo on the background color and reads it back, as a scanner would.
+    /// </summary>
+    private async Task<LogoCheck> CheckLogoAsync(QrSymbol symbolToCheck, QrLogo logoToCheck, string payload)
+    {
+        LogoArea area = LogoArea.For(symbolToCheck, settings.LogoSize);
+        byte[] png = PngWriter.Write(symbolToCheck, settings, CheckPixelsPerModule);
+        LogoBox box = LogoBox.For(logoToCheck, area, settings.QuietZone, CheckPixelsPerModule);
+        byte[]? gray = await Painter.GrayWithLogoAsync(png, box, settings.Background);
+
+        int width = (symbolToCheck.Size + 2 * settings.QuietZone) * CheckPixelsPerModule;
+
+        if (gray is null || gray.Length != width * width)
+        {
+            return LogoCheck.Failed;
+        }
+
+        return CodeReader.TryRead(gray, width, width) == payload ? LogoCheck.Readable : LogoCheck.NotReadable;
     }
 
     public void Dispose()
@@ -194,6 +270,7 @@
         if (ShareLink.TryLoad(e.Location, content, settings))
         {
             storedSettings = SettingsValues.ToText(settings);
+            logo = null;
             UpdateCode();
             StateHasChanged();
         }
@@ -211,6 +288,25 @@
         ContentType.Text => "text",
         _ => throw new UnreachableException(),
     };
+
+    /// <summary>
+    /// The browser remembers a chosen logo and forgets a removed one.
+    /// </summary>
+    private async Task ChangeLogoAsync(QrLogo? newLogo)
+    {
+        logo = newLogo;
+
+        if (logo is null)
+        {
+            await Storage.RemoveLogoAsync();
+        }
+        else
+        {
+            await Storage.SaveLogoAsync(logo);
+        }
+
+        UpdateCode();
+    }
 
     private void ResetSettings()
     {
@@ -281,21 +377,25 @@
 
         string payload = content.ToPayload();
 
+        // With a logo, the covered modules have to be restored, so the code always gets the highest error correction.
+        ErrorCorrection errorCorrection = logo is null ? settings.ErrorCorrection : ErrorCorrection.H;
+        bool raiseErrorCorrection = logo is null && settings.RaiseErrorCorrection;
+
         // Most of the time goes into QRCoder. A change of the colors, the quiet zone or the sizes only needs a new drawing.
         bool isEncodingChanged = payload != encodedPayload
-            || settings.ErrorCorrection != encodedErrorCorrection
-            || settings.RaiseErrorCorrection != encodedWithRaise;
+            || errorCorrection != encodedErrorCorrection
+            || raiseErrorCorrection != encodedWithRaise;
 
         if (isEncodingChanged)
         {
-            symbol = settings.RaiseErrorCorrection
-                ? QrSymbol.TryEncodeWithHighestErrorCorrection(payload, settings.ErrorCorrection)
-                : QrSymbol.TryEncode(payload, settings.ErrorCorrection);
+            symbol = raiseErrorCorrection
+                ? QrSymbol.TryEncodeWithHighestErrorCorrection(payload, errorCorrection)
+                : QrSymbol.TryEncode(payload, errorCorrection);
 
-            problemMessage = symbol is null ? StatusMessages.ForTooLong(settings.ErrorCorrection) : "";
+            problemMessage = symbol is null ? StatusMessages.ForTooLong(errorCorrection) : "";
             encodedPayload = payload;
-            encodedErrorCorrection = settings.ErrorCorrection;
-            encodedWithRaise = settings.RaiseErrorCorrection;
+            encodedErrorCorrection = errorCorrection;
+            encodedWithRaise = raiseErrorCorrection;
         }
 
         if (symbol is null)
@@ -303,8 +403,8 @@
             return;
         }
 
-        svg = SvgWriter.Write(symbol, settings);
-        symbolSummary = StatusMessages.ForSymbol(symbol, settings.ErrorCorrection, payload);
+        svg = SvgWriter.Write(symbol, settings, logo);
+        symbolSummary = StatusMessages.ForSymbol(symbol, errorCorrection, payload);
         pngWidth = PngWriter.ImageWidth(symbol, settings);
         pngDotsPerInch = PngWriter.DotsPerInch(symbol, settings);
     }
@@ -329,8 +429,83 @@
         }
 
         string fileName = OutputFileName.For(content) + ".png";
-        await Downloader.DownloadAsync(fileName, "image/png", PngWriter.Write(symbol, settings));
+        byte[]? png = await TryCreatePngAsync(symbol);
+
+        if (png is null)
+        {
+            return;
+        }
+
+        await Downloader.DownloadAsync(fileName, "image/png", png);
         ShowStatus(StatusMessages.ForSaved(fileName), isError: false);
+    }
+
+    /// <summary>
+    /// Closing the share menu is no error, so the status line stays empty then.
+    /// </summary>
+    private async Task SharePngAsync()
+    {
+        if (!HasCurrentCode())
+        {
+            return;
+        }
+
+        string fileName = OutputFileName.For(content) + ".png";
+        byte[]? png = await TryCreatePngAsync(symbol);
+
+        if (png is null)
+        {
+            return;
+        }
+
+        ShareResult result = await Sharer.SharePngAsync(fileName, png);
+
+        switch (result)
+        {
+            case ShareResult.Shared:
+                ShowStatus(StatusMessages.ForSharedPng(fileName), isError: false);
+                break;
+            case ShareResult.Canceled:
+                ShowStatus("", isError: false);
+                break;
+            default:
+                ShowStatus(StatusMessages.ForShareFailure(result), isError: true);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Returns null and shows the problem if the browser could not draw the logo.
+    /// </summary>
+    private async Task<byte[]?> TryCreatePngAsync(QrSymbol symbolToDraw)
+    {
+        try
+        {
+            return await CreatePngAsync(symbolToDraw);
+        }
+        catch (JSException)
+        {
+            ShowStatus(StatusMessages.ForPngWithLogoFailure(), isError: true);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Without a logo, C# writes the whole PNG. With a logo, the browser draws the logo over the modules in the middle.
+    /// The browser does not store the print width in the file, so it is added afterwards.
+    /// </summary>
+    private async Task<byte[]> CreatePngAsync(QrSymbol symbolToDraw)
+    {
+        if (logo is null)
+        {
+            return PngWriter.Write(symbolToDraw, settings);
+        }
+
+        LogoArea area = LogoArea.For(symbolToDraw, settings.LogoSize);
+        byte[] png = PngWriter.Write(symbolToDraw, settings);
+        LogoBox box = LogoBox.For(logo, area, settings.QuietZone, PngWriter.PixelsPerModule(symbolToDraw, settings));
+        byte[] pngWithLogo = await Painter.PngWithLogoAsync(png, box);
+        return PngWriter.SetPrintWidth(pngWithLogo, settings.PrintWidth);
     }
 
     private async Task CopyPngAsync()
@@ -340,7 +515,16 @@
             return;
         }
 
-        bool isCopied = await Clipboard.CopyPngAsync(PngWriter.Write(symbol, settings));
+        // The browser draws the logo into the copied image itself, see copyPng in the script.
+        LogoBox? box = null;
+
+        if (logo is not null)
+        {
+            LogoArea area = LogoArea.For(symbol, settings.LogoSize);
+            box = LogoBox.For(logo, area, settings.QuietZone, PngWriter.PixelsPerModule(symbol, settings));
+        }
+
+        bool isCopied = await Clipboard.CopyPngAsync(PngWriter.Write(symbol, settings), box);
 
         if (isCopied)
         {

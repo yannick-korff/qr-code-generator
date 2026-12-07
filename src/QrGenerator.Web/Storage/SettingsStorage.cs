@@ -3,7 +3,7 @@ using Microsoft.JSInterop;
 namespace QrGenerator.Web.Storage;
 
 /// <summary>
-/// Remembers the settings in the local storage of the browser, so the next visit starts with the same design.
+/// Remembers the settings and the logo in the local storage of the browser, so the next visit starts with the same design.
 /// The content is never stored, because it can hold a WiFi password or personal data.
 /// </summary>
 /// <remarks>
@@ -14,6 +14,9 @@ public sealed class SettingsStorage
 {
     public const string LoadFunction = "qrGenerator.loadSettings";
     public const string SaveFunction = "qrGenerator.saveSettings";
+    public const string LoadLogoFunction = "qrGenerator.loadLogo";
+    public const string SaveLogoFunction = "qrGenerator.saveLogo";
+    public const string RemoveLogoFunction = "qrGenerator.removeLogo";
 
     private readonly IJSRuntime javaScript;
 
@@ -38,5 +41,23 @@ public sealed class SettingsStorage
     public async Task SaveAsync(QrSettings settings)
     {
         await javaScript.InvokeVoidAsync(SaveFunction, SettingsValues.ToText(settings));
+    }
+
+    /// <summary>
+    /// Returns null if no logo is stored or the stored value is not an accepted image.
+    /// </summary>
+    public async Task<QrLogo?> LoadLogoAsync()
+    {
+        return QrLogo.FromDataUri(await javaScript.InvokeAsync<string?>(LoadLogoFunction));
+    }
+
+    public async Task SaveLogoAsync(QrLogo logo)
+    {
+        await javaScript.InvokeVoidAsync(SaveLogoFunction, logo.DataUri);
+    }
+
+    public async Task RemoveLogoAsync()
+    {
+        await javaScript.InvokeVoidAsync(RemoveLogoFunction);
     }
 }

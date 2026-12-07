@@ -7,7 +7,7 @@ public class QrContentTests
     {
         var content = new QrContent { Type = ContentType.Text, Text = "hello" };
         content.Wifi.Name = "Home";
-        content.Contact.FirstName = "Max";
+        content.Contact[ContactField.FirstName] = "Max";
 
         Assert.Equal("hello", content.ToPayload());
 

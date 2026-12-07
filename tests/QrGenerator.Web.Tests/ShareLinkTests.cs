@@ -19,7 +19,7 @@ public class ShareLinkTests
         string hash = ShareLink.CreateHash(content, settings);
 
         Assert.Equal("text?text=Gr%C3%BC%C3%9Fe%20%26%20more"
-            + "&ecc=H&raise=1&zone=2&color=123456&background=ffffff&transparent=0&png=512&print=40", hash);
+            + "&ecc=H&raise=1&zone=2&color=123456&background=ffffff&transparent=0&png=512&print=40&logoSize=20", hash);
     }
 
     [Fact]
@@ -57,15 +57,44 @@ public class ShareLinkTests
     public void AContactLinkGivesTheSameContact()
     {
         var original = new QrContent { Type = ContentType.Contact };
-        original.Contact.FirstName = "Erika";
-        original.Contact.LastName = "Mustermann";
-        original.Contact.Email = "erika@example.com";
-        original.Contact.City = "Köln";
+        foreach (ContactField field in ContactField.All)
+        {
+            original.Contact[field] = field.Label + " & ü";
+        }
+
+        original.Contact.AdditionalLines = "X-SOCIALPROFILE;TYPE=linkedin:https://example.com/erika\nCATEGORIES:work";
 
         var loaded = new QrContent();
         ShareLink.TryLoad(Base + "#" + ShareLink.CreateHash(original, new QrSettings()), loaded, new QrSettings());
 
         Assert.Equal(original.Contact.ToPayload(), loaded.Contact.ToPayload());
+    }
+
+    [Fact]
+    public void AContactLinkOnlyHoldsTheFilledFields()
+    {
+        var content = new QrContent { Type = ContentType.Contact };
+        content.Contact[ContactField.FirstName] = "Erika";
+
+        string hash = ShareLink.CreateHash(content, new QrSettings());
+
+        Assert.StartsWith("contact?firstName=Erika&ecc=", hash);
+    }
+
+    [Fact]
+    public void AContactLinkOfTheFirstVersionStillWorks()
+    {
+        var loaded = new QrContent();
+
+        ShareLink.TryLoad(Base + "#contact?firstName=Erika&phone=0123&email=erika%40example.com"
+            + "&street=Hauptstra%C3%9Fe%201&postalCode=10115&city=Berlin&country=Germany", loaded, new QrSettings());
+
+        Assert.Equal("0123", loaded.Contact[ContactField.Mobile]);
+        Assert.Equal("erika@example.com", loaded.Contact[ContactField.WorkEmail]);
+        Assert.Equal("Hauptstraße 1", loaded.Contact[ContactField.WorkStreet]);
+        Assert.Equal("10115", loaded.Contact[ContactField.WorkPostalCode]);
+        Assert.Equal("Berlin", loaded.Contact[ContactField.WorkCity]);
+        Assert.Equal("Germany", loaded.Contact[ContactField.WorkCountry]);
     }
 
     [Fact]

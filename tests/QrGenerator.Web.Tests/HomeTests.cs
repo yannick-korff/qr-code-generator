@@ -18,8 +18,10 @@ public class HomeTests : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddScoped<FileDownloader>();
         Services.AddScoped<ClipboardWriter>();
+        Services.AddScoped<ImageSharer>();
         Services.AddScoped<SettingsStorage>();
         Services.AddScoped<PagePrinter>();
+        Services.AddScoped<LogoPainter>();
     }
 
     private static IElement Button(IRenderedComponent<Home> page, string text)
@@ -78,6 +80,7 @@ public class HomeTests : BunitContext
         Assert.True(Button(page, "save svg").HasAttribute("disabled"));
         Assert.True(Button(page, "save png").HasAttribute("disabled"));
         Assert.True(Button(page, "share").HasAttribute("disabled"));
+        Assert.True(Button(page, "copy link").HasAttribute("disabled"));
     }
 
     [Fact]
@@ -119,7 +122,7 @@ public class HomeTests : BunitContext
 
         Field(page, "Password").Input("secret");
 
-        Assert.Contains(page.FindAll(".message.warning"), element => element.TextContent == "The share link contains the WiFi password.");
+        Assert.Contains(page.FindAll(".message.warning"), element => element.TextContent == "A copied link contains the WiFi password.");
     }
 
     [Fact]
@@ -134,7 +137,7 @@ public class HomeTests : BunitContext
     }
 
     [Fact]
-    public void ShareCopiesALinkWithAllInputs()
+    public void CopyLinkCopiesALinkWithAllInputs()
     {
         JSInterop.Setup<bool>(ClipboardWriter.TextScriptFunction, _ => true).SetResult(true);
         IRenderedComponent<Home> page = RenderPage();
@@ -142,11 +145,11 @@ public class HomeTests : BunitContext
         Field(page, "Network name").Input("Home");
         Field(page, "Password").Input("secret");
 
-        Button(page, "share").Click();
+        Button(page, "copy link").Click();
 
         JSRuntimeInvocation copy = JSInterop.VerifyInvoke(ClipboardWriter.TextScriptFunction);
         Assert.Equal("http://localhost/#wifi?ssid=Home&security=Wpa&hidden=0&password=secret"
-            + "&ecc=M&raise=1&zone=4&color=000000&background=ffffff&transparent=0&png=1024&print=40",
+            + "&ecc=M&raise=1&zone=4&color=000000&background=ffffff&transparent=0&png=1024&print=40&logoSize=20",
             copy.Arguments[0]);
         Assert.Equal("Link copied. It contains all inputs, including the WiFi password.", Status(page));
     }
@@ -158,7 +161,7 @@ public class HomeTests : BunitContext
         IRenderedComponent<Home> page = RenderPage();
         EnterText(page, "hello");
 
-        Button(page, "share").Click();
+        Button(page, "copy link").Click();
 
         Assert.StartsWith("The link could not be copied", Status(page));
         Assert.DoesNotContain("info", page.Find("[role=status]").ClassList);
@@ -178,6 +181,61 @@ public class HomeTests : BunitContext
         Assert.Equal("Q", Field(page, "Error correction").GetAttribute("value"));
         Assert.Equal("2", Field(page, "Quiet zone").GetAttribute("value"));
         Assert.Single(page.FindAll(".qr-preview svg"));
+    }
+
+    [Fact]
+    public void AContactShowsTheBasicFieldsUntilMoreAreWanted()
+    {
+        IRenderedComponent<Home> page = RenderPage();
+        Button(page, "contact").Click();
+
+        Assert.Equal(11, page.FindAll(".contact-row input").Count);
+        Assert.Empty(page.FindAll(".field-group"));
+
+        Button(page, "more fields").Click();
+
+        Assert.Equal(30, page.FindAll(".contact-row input").Count);
+        Assert.Equal(2, page.FindAll(".input-column textarea").Count);
+        Assert.Equal("true", Button(page, "fewer fields").GetAttribute("aria-expanded"));
+    }
+
+    [Fact]
+    public void HiddenFieldsStayInTheCodeAndAreCounted()
+    {
+        IRenderedComponent<Home> page = RenderPage();
+        Button(page, "contact").Click();
+        Button(page, "more fields").Click();
+        Field(page, "Nickname").Input("Eri");
+        Field(page, "Department").Input("Sales");
+
+        Button(page, "fewer fields").Click();
+
+        Assert.Equal("false", Button(page, "more fields (2 filled)").GetAttribute("aria-expanded"));
+        Assert.Single(page.FindAll(".qr-preview svg"));
+    }
+
+    [Fact]
+    public void AContactLinkWithMoreFieldsShowsThemAll()
+    {
+        Services.GetRequiredService<NavigationManager>().NavigateTo("http://localhost/#contact?firstName=Erika&nickname=Eri");
+
+        IRenderedComponent<Home> page = RenderPage();
+
+        Assert.Equal("Eri", Field(page, "Nickname").GetAttribute("value"));
+        Assert.Single(page.FindAll("button"), button => button.TextContent.Trim() == "fewer fields");
+    }
+
+    [Fact]
+    public void AWrongAdditionalLineIsReported()
+    {
+        IRenderedComponent<Home> page = RenderPage();
+        Button(page, "contact").Click();
+        Button(page, "more fields").Click();
+
+        Field(page, "Additional vCard lines").Input("END:VCARD");
+
+        Assert.Empty(page.FindAll(".qr-preview"));
+        Assert.StartsWith("Every additional vCard line needs a name and a value", page.Find(".code-card .message").TextContent);
     }
 
     [Fact]
@@ -407,6 +465,36 @@ public class HomeTests : BunitContext
         JSRuntimeInvocation copy = JSInterop.VerifyInvoke(ClipboardWriter.ImageScriptFunction);
         Assert.Equal([137, 80, 78, 71], ReadStream(copy.Arguments[0])[..4]);
         Assert.Equal("Copied the PNG to the clipboard.", Status(page));
+    }
+
+    [Fact]
+    public void ShareHandsThePngToTheShareMenu()
+    {
+        JSInterop.Setup<string>(ImageSharer.ScriptFunction, _ => true).SetResult("shared");
+        IRenderedComponent<Home> page = RenderPage();
+        EnterText(page, "hello");
+
+        Button(page, "share").Click();
+
+        JSRuntimeInvocation share = JSInterop.VerifyInvoke(ImageSharer.ScriptFunction);
+        Assert.Equal("text-hello.png", share.Arguments[0]);
+        Assert.Equal([137, 80, 78, 71], ReadStream(share.Arguments[1])[..4]);
+        Assert.Equal("Shared text-hello.png.", Status(page));
+    }
+
+    [Theory]
+    [InlineData("unsupported", "This browser cannot share images. Use copy png or save png instead.")]
+    [InlineData("failed", "The PNG could not be shared. Use copy png or save png instead.")]
+    [InlineData("canceled", "")]
+    public void TheResultOfSharingIsReported(string result, string expectedStatus)
+    {
+        JSInterop.Setup<string>(ImageSharer.ScriptFunction, _ => true).SetResult(result);
+        IRenderedComponent<Home> page = RenderPage();
+        EnterText(page, "hello");
+
+        Button(page, "share").Click();
+
+        Assert.Equal(expectedStatus, Status(page));
     }
 
     [Fact]

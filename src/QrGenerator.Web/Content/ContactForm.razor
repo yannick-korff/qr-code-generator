@@ -1,63 +1,48 @@
-<div class="input-row">
-    <label>
-        First name
-        <input type="text" autocomplete="off" @bind="Contact.FirstName" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
-    </label>
-    <label>
-        Last name
-        <input type="text" autocomplete="off" @bind="Contact.LastName" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
-    </label>
-</div>
+@using System.Diagnostics
 
-<div class="input-row">
-    <label>
-        Organization
-        <input type="text" autocomplete="off" @bind="Contact.Organization" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
-    </label>
-    <label>
-        Job title
-        <input type="text" autocomplete="off" @bind="Contact.JobTitle" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
-    </label>
-</div>
+@foreach (IGrouping<string, ContactField> group in ContactField.All.Where(IsShown).GroupBy(field => field.Group))
+{
+    @if (showsAllFields)
+    {
+        <h3 class="field-group">@group.Key</h3>
+    }
 
-<div class="input-row">
-    <label>
-        Phone
-        <input type="tel" autocomplete="off" @bind="Contact.Phone" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
-    </label>
-    <label>
-        Email
-        <input type="email" autocomplete="off" spellcheck="false" @bind="Contact.Email" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
-    </label>
-</div>
+    <div class="input-row contact-row">
+        @foreach (ContactField field in group)
+        {
+            @if (field.Input == ContactInput.MultiLine)
+            {
+                <label class="full-width">
+                    @field.Label
+                    <textarea rows="3" @bind="Contact[field]" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync"></textarea>
+                </label>
+            }
+            else
+            {
+                <label>
+                    @field.Label
+                    <input type="@InputType(field.Input)" autocomplete="off" spellcheck="@(field.Input == ContactInput.Text ? "true" : "false")"
+                           @bind="Contact[field]" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+                </label>
+            }
+        }
+    </div>
+}
 
-<div class="input-row">
-    <label class="wide">
-        Website
-        <input type="url" autocomplete="off" spellcheck="false" placeholder="https://" @bind="Contact.Website" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
+@if (showsAllFields)
+{
+    <label class="text-field">
+        Additional vCard lines
+        <textarea rows="3" spellcheck="false" placeholder="X-SOCIALPROFILE;TYPE=linkedin:https://www.linkedin.com/in/…"
+                  @bind="Contact.AdditionalLines" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync"></textarea>
     </label>
-</div>
+    <p class="hint">For everything without a field. Each line is written into the vCard as it is.</p>
+}
 
-<div class="input-row">
-    <label class="wide">
-        Street
-        <input type="text" autocomplete="off" @bind="Contact.Street" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
-    </label>
-</div>
-
-<div class="input-row">
-    <label>
-        Postal code
-        <input type="text" autocomplete="off" @bind="Contact.PostalCode" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
-    </label>
-    <label>
-        City
-        <input type="text" autocomplete="off" @bind="Contact.City" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
-    </label>
-    <label>
-        Country
-        <input type="text" autocomplete="off" @bind="Contact.Country" @bind:event="oninput" @bind:after="OnChanged.InvokeAsync" />
-    </label>
+<div class="button-row">
+    <button type="button" class="button" aria-expanded="@(showsAllFields ? "true" : "false")" @onclick="ToggleFields">
+        @ToggleText
+    </button>
 </div>
 
 <p class="hint">Phones that scan the code offer to save the contact. Empty fields are left out.</p>
@@ -68,4 +53,48 @@
 
     [Parameter]
     public EventCallback OnChanged { get; set; }
+
+    private bool showsAllFields;
+
+    /// <summary>
+    /// A shared link with more than the basic fields opens with all fields, so nothing in the code is hidden.
+    /// </summary>
+    protected override void OnInitialized()
+    {
+        showsAllFields = Contact.FilledMoreFieldCount > 0;
+    }
+
+    private bool IsShown(ContactField field) => showsAllFields || field.IsBasic;
+
+    /// <summary>
+    /// Hidden fields stay in the code. The button says how many there are, so the code holds nothing unnoticed.
+    /// </summary>
+    private string ToggleText
+    {
+        get
+        {
+            if (showsAllFields)
+            {
+                return "fewer fields";
+            }
+
+            int filledCount = Contact.FilledMoreFieldCount;
+            return filledCount > 0 ? $"more fields ({filledCount} filled)" : "more fields";
+        }
+    }
+
+    private void ToggleFields()
+    {
+        showsAllFields = !showsAllFields;
+    }
+
+    private static string InputType(ContactInput input) => input switch
+    {
+        ContactInput.Text => "text",
+        ContactInput.Phone => "tel",
+        ContactInput.Email => "email",
+        ContactInput.Web => "url",
+        ContactInput.Date => "date",
+        _ => throw new UnreachableException(),
+    };
 }
