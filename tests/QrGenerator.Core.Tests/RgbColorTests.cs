@@ -14,9 +14,21 @@ public class RgbColorTests
     }
 
     [Theory]
+    [InlineData("#000", 0x000000)]
+    [InlineData("fff", 0xffffff)]
+    [InlineData("#1aB", 0x11aabb)]
+    public void TheShortFormIsRead(string text, int expected)
+    {
+        Assert.True(RgbColor.TryParse(text, out RgbColor color));
+        Assert.Equal(new RgbColor((byte)(expected >> 16), (byte)(expected >> 8), (byte)expected), color);
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("#fff")]
+    [InlineData("#ff")]
+    [InlineData("#ffff")]
+    [InlineData("#12g")]
     [InlineData("#12345g")]
     [InlineData("red")]
     public void AnInvalidColorIsRejected(string? text)

@@ -49,7 +49,7 @@ Table 2 lists the settings. Your browser remembers them and your logo for your n
 | Error correction | How much of the code may be dirty or covered: L about 7 %, M 15 %, Q 25 %, H 30 %. A higher level makes the code larger. |
 | Raise the error correction | Uses a higher level if the code keeps its size. It is switched on by default. |
 | Quiet zone | The empty border around the code. Keep at least 4, otherwise some phones cannot read the code. |
-| Color, Background | The colors of the code. You get a warning if the contrast is too low or the code is lighter than its background. |
+| Color, Background | The colors of the code. You choose them with the colored field or type a code next to it, for example `#000` for black. You get a warning if the contrast is too low or the code is lighter than its background. |
 | Transparent background | Leaves the background out, for example for colored flyers. The background color then only shows how the code will look. |
 | Logo | An image in the middle of the code, for example the logo of your company (see "Logo in the middle"). |
 | Logo size | The width of the logo, from 10 to 35 % of the code. |
@@ -84,6 +84,7 @@ Your inputs never leave your computer. A copied link holds them after the `#`, a
 
 ## Typical problems
 
+- **Your phone offers no black in the color field:** Some phones only show a few colors there. Type the color into the field next to it, for example `#000` for black or `#fff` for white, or use `reset settings`.
 - **The phone does not read the code:** Check for a color warning below the settings. A dark code on a light background works best. If the printed code is small, choose a larger print width, and keep the quiet zone at 4 or more.
 - **"The content is too long":** Choose a lower error correction or shorten the content. For a link, a shorter address helps.
 - **The phone shows a web address as text:** Choose the kind `link` instead of `text`. Below the field, you see the address that phones will open.

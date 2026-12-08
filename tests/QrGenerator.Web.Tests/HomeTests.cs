@@ -354,6 +354,23 @@ public class HomeTests : BunitContext
     }
 
     [Theory]
+    [InlineData("#000", "#000000")]
+    [InlineData("1D4ED8", "#1d4ed8")]
+    [InlineData("black", "#123456")]
+    public void TheColorCanBeTypedAsHexCode(string typed, string expectedColor)
+    {
+        IRenderedComponent<Home> page = RenderPage();
+        EnterText(page, "hello");
+        page.Find("[aria-label='Color as hex code']").Change("#123456");
+
+        page.Find("[aria-label='Color as hex code']").Change(typed);
+
+        Assert.Equal(expectedColor, Field(page, "Color").GetAttribute("value"));
+        Assert.Equal(expectedColor, page.Find("[aria-label='Color as hex code']").GetAttribute("value"));
+        Assert.Contains($"fill=\"{expectedColor}\"", page.Find(".qr-preview svg").OuterHtml);
+    }
+
+    [Theory]
     [InlineData("link", "Web address", "example.com", "https://example.com")]
     [InlineData("email", "Email address", "info@example.com", "mailto:info@example.com")]
     [InlineData("phone", "Phone number", "+49 30 123456", "tel:+4930123456")]

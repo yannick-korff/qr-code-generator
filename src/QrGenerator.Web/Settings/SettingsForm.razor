@@ -37,14 +37,26 @@
         </label>
     </div>
 
+    @*
+        Some phones only offer a few colors in their color field, without black. The code next to it takes any color,
+        for example #000 for black. It is applied when the field is left, an invalid code returns to the current color.
+    *@
     <div class="input-row">
         <label>
             Color
-            <input type="color" @bind="ForegroundHex" @bind:event="oninput" @bind:after="OnColorChanged.InvokeAsync" />
+            <span class="color-field">
+                <input type="color" @bind="ForegroundHex" @bind:event="oninput" @bind:after="OnColorChanged.InvokeAsync" />
+                <input type="text" class="color-code" aria-label="Color as hex code" maxlength="7" spellcheck="false" autocomplete="off"
+                       @bind="ForegroundHex" @bind:after="OnChanged.InvokeAsync" />
+            </span>
         </label>
         <label>
             Background
-            <input type="color" @bind="BackgroundHex" @bind:event="oninput" @bind:after="OnColorChanged.InvokeAsync" />
+            <span class="color-field">
+                <input type="color" @bind="BackgroundHex" @bind:event="oninput" @bind:after="OnColorChanged.InvokeAsync" />
+                <input type="text" class="color-code" aria-label="Background as hex code" maxlength="7" spellcheck="false" autocomplete="off"
+                       @bind="BackgroundHex" @bind:after="OnChanged.InvokeAsync" />
+            </span>
         </label>
     </div>
 

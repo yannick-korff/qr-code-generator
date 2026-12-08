@@ -158,6 +158,18 @@
     cursor: pointer;
 }
 
+/* The colored area and the code of the color side by side. The code needs room for "#rrggbb" only. */
+.color-field {
+    display: flex;
+    gap: 4px;
+}
+
+/* Seven characters plus the padding and the border of the field. */
+.color-field .color-code {
+    flex: none;
+    width: calc(7ch + 16px);
+}
+
 /* The current logo, because the file field forgets the chosen file when the page is opened again. */
 .logo-row {
     align-items: center;

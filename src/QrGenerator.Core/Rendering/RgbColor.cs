@@ -12,11 +12,17 @@ public readonly record struct RgbColor(byte Red, byte Green, byte Blue)
 
     /// <summary>
     /// Reads a color like "#1a2b3c". The # may be left out, as it is in a shared link.
+    /// The short form of CSS is read as well, "#000" is "#000000", so black is quickly typed on a phone.
     /// </summary>
     public static bool TryParse(string? text, out RgbColor color)
     {
         color = Black;
         string hex = (text ?? "").Trim().TrimStart('#');
+
+        if (hex.Length == 3)
+        {
+            hex = string.Concat(hex.Select(digit => $"{digit}{digit}"));
+        }
 
         if (hex.Length != 6 || !int.TryParse(hex, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int value))
         {
